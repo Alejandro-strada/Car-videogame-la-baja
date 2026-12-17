@@ -73,9 +73,24 @@ function motor(){
   let hiss=ctx.createBufferSource(),b=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),noise=ctx.createGain()
   let a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
   hiss.buffer=b;hiss.loop=true;noise.gain.value=0;hiss.connect(noise);noise.connect(vol);hiss.start()
-  audio={ctx,oscs,low,vol,noise}
+  audio={ctx,oscs,low,vol,noise,buffer:b}
  }
  audio.ctx.resume();sound()
+}
+function impactSound(strength){
+ if(!audio||!enabled)return
+ const {ctx,vol,buffer}=audio,now=ctx.currentTime
+ const knock=ctx.createOscillator(),scrape=ctx.createBufferSource()
+ const envelope=ctx.createGain(),filter=ctx.createBiquadFilter()
+ knock.frequency.setValueAtTime(135,now)
+ knock.frequency.exponentialRampToValueAtTime(38,now+.13)
+ scrape.buffer=buffer
+ filter.frequency.value=420+strength*1500
+ scrape.connect(filter);filter.connect(envelope)
+ knock.connect(envelope);envelope.connect(vol)
+ envelope.gain.setValueAtTime(.13+strength*.88,now)
+ envelope.gain.exponentialRampToValueAtTime(.001,now+.13+.24*strength)
+ for(const source of [knock,scrape]){source.start(now);source.stop(now+.39)}
 }
 function engine(rpm,wet,gas){
  if(!audio||!enabled)return
@@ -148,7 +163,7 @@ on('garage',workshop)
 function start(){
  if(!owned(ci))return workshop()
  spec=tune(ci)
- close();view.customize(setup(ci));page('run');t.total=t.L*laps;replay=[];playback=0;s=initial();bots=versus?grid(ci,rivalsCount):[];if(versus)s.r=-1.55;view.newRace();count=3;camera=0;duration=0;split=0
+ close();view.customize(setup(ci));page('run');t.total=t.L*laps;replay=[];playback=0;s=initial();s.id=ci;bots=versus?grid(ci,rivalsCount):[];if(versus)s.r=-1.55;view.newRace();count=3;camera=0;duration=0;split=0
  txt('place',(tour?'ETAPA '+(tour.stage+1)+' · ':'')+t.name);txt('record','Récord  '+format(best()));txt('notice','');motor()
  prev=performance.now()
 }
@@ -353,6 +368,7 @@ function loop(now){
   if(versus)advance(t,s,bots,difficulty,h)
   remain-=h
  }
+ if(s.impact){impactSound(s.impact);s.impact=0}
  const stage=Math.floor(s.d/t.total*4)
  if(stage>split&&stage<4){split=stage;message('PARCIAL '+stage+'   ·   '+format(s.time+s.penalty))}
  let weather=forecast(t,s.d)

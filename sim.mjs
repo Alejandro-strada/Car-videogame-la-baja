@@ -41,7 +41,7 @@ export function forecast(t,d){
  let v=[0,0,0]; v[t.sky[i]]=1-m;v[t.sky[Math.min(4,i+1)]]+=m
  return {wet:v[1],dust:v[2],type:v.indexOf(Math.max(...v))}
 }
-const suspension=()=>({roll:0,rollRate:0,pitch:0,pitchRate:0,heave:0,heaveRate:0,airPitch:0,load:1})
+const suspension=()=>({kick:0,impact:0,roll:0,rollRate:0,pitch:0,pitchRate:0,heave:0,heaveRate:0,airPitch:0,load:1})
 export const initial=()=>({...suspension(),dirt:0,damage:0,gear:1,shift:0,air:0,lift:0,hit:0,d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
 export function reset(s){
  Object.assign(s,{...suspension(),r:0,v:0,gear:1,shift:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+3})
@@ -96,8 +96,9 @@ export function step(s,t,c,input,h){
  if(speed<4)s.slip*=Math.exp(-9*h)
  let travel=s.yaw-s.slip
  let curve=wrap(t.at(s.d+2).a-t.at(s.d-2).a)/4
- let dd=h*s.v*Math.cos(travel)/clamp(1-s.r*curve,.7,1.35)
- s.r+=h*s.v*Math.sin(travel)
+ s.kick*=Math.exp(-h*5.4*grip*Number(grounded))
+ let dd=h*(s.v*Math.cos(travel)-s.kick*Math.sin(travel))/clamp(1-s.r*curve,.7,1.35)
+ s.r+=h*(s.v*Math.sin(travel)+s.kick*Math.cos(travel))
  let next=clamp(s.d+dd,0,t.total??t.L),delta=wrap(t.at(next).a-t.at(s.d).a)
  // Mild correction when the steering is released for digital keyboard controls.
  s.yaw=wrap(s.yaw+s.rot*h-delta)
@@ -124,7 +125,7 @@ export function step(s,t,c,input,h){
  s.pitch+=s.pitchRate*h;s.roll+=s.rollRate*h;s.heave+=s.heaveRate*h
  s.d=next
  if(Math.abs(s.r)>t.w+2.1){
-  s.r=Math.sign(s.r)*(t.w+2.09);s.yaw=-Math.sign(s.r*s.v)*.12;s.slip=s.rot=s.slide=0;s.v*=.46;s.damage=clamp(s.damage+.18);s.hit=.5
+  s.r=Math.sign(s.r)*(t.w+2.09);s.yaw=-Math.sign(s.r*s.v)*.12;s.kick=s.slip=s.rot=s.slide=0;s.v*=.46;s.damage=clamp(s.damage+.18);s.hit=.5
  }
  if(speed>9&&Math.abs(s.slip)>.23&&!off)s.drift+=speed*h
  s.peak=Math.max(s.peak,speed)

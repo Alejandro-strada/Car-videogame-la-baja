@@ -1,10 +1,11 @@
+import {contact} from './contact.mjs'
 import {cars,clamp,wrap,forecast} from './sim.mjs'
 export const levels=['Fácil','Media','Difícil','Experto']
 export function grid(player,count=3){
  const order=cars.slice(0,4).map((_,id)=>id).filter(id=>id!==player)
  return Array.from({length:count},(_,i)=>{
-  const id=order[i]??(i-3)
-  return {id,i,name:i<3?['Valeria','Mateo','Nico','Renata'][id]:['Lola','Axel','Iker','Sol'][id],
+  const id=i<3?order[i]:i-3
+  return {id,i,name:['VEX','NITRO','KRYPT','RUSH','ONYX','BLITZ','FANG'][i],kick:0,dr:0,spin:0,
    d:i<3?0:-7,r:[-4.65,1.55,4.65,-4.65,-1.55,1.55,4.65][i],v:0,yaw:0,time:0,done:false,braking:false}
  })
 }
@@ -32,26 +33,30 @@ export function advance(t,s,bots,level,h){
   for(const o of bots)if(o!==b&&!o.done&&Math.abs(b.d-o.d)<10&&Math.abs(lane-o.r)<2.32){
     lane=o.r+(i<o.i?-2.42:2.42)
   }
-  if(!s.finished&&s.time>0&&Math.abs(gap)<4.5&&Math.abs(b.r-s.r)<1.91){
-   const dir=b.r>=s.r?1:-1
-   if(Math.abs(gap)>3.5){
-    if(gap>0)b.v=Math.min(b.v,s.v)
-    else if(s.v>b.v){s.v=b.v*.95;b.v*=1.02}
-   }
-   if(!s.hit&&s.time>3&&(Math.abs(s.v-b.v)>2||Math.abs(s.slip)>.08)){s.damage=clamp(s.damage+.085);s.hit=.4;s.rot-=dir*.16}
-   const push=(1.92-Math.abs(b.r-s.r))*.5
-   b.r+=dir*push;s.r-=dir*push
-  }
-  if(b.time<3)lane=b.r
-  let dr=clamp((lane-b.r)*1.94,-3.7,3.7)*clamp(b.v/9)
-  b.r=clamp(b.r+dr*h,-t.w+1.06,t.w-1.06)
-  b.yaw=Math.atan2(dr,Math.max(5,b.v))
+  // Steer around a stopped player even when the safety brake holds the bot.
+  const blocked=b.time>.45&&!s.finished&&gap>0&&gap<8&&Math.abs(s.v)<1&&Math.abs(b.r-s.r)<2.3
+  if(blocked){
+   const sign=b.r===s.r?(s.r>0?-1:1):Math.sign(b.r-s.r)
+   lane=clamp(s.r+sign*2.7,-t.w+1.08,t.w-1.08)
+   if(Math.abs(lane-s.r)<2.3)lane=s.r-sign*2.7
+   target=Math.min(target,Math.max(0,(gap-5.6)*.8))
+  }else if(b.time<3)lane=b.r
+  let dr=clamp((lane-b.r)*1.94,-3.7,3.7)*clamp(b.v/9,blocked?.29:0,1)
+  b.dr=dr
+  b.kick*=Math.exp(-h*(4.8-w.wet*1.5))
+  b.spin*=Math.exp(-h*4)
+  b.r=clamp(b.r+(dr+b.kick)*h,-t.w+1.06,t.w-1.06)
+  b.yaw=Math.atan2(dr,Math.max(5,b.v))+b.spin
   b.braking=target<b.v-1
   b.v+=clamp(target-b.v,-13*h,car.acc*[.73,.96,1.07,1.16][level]*style*h-9.81*Math.sin(point.pitch)*h)
-  for(const o of bots)if(o!==b&&!o.done&&o.d>b.d&&o.d-b.d<5&&Math.abs(o.r-b.r)<2)b.v=Math.min(b.v,o.v)
+  for(const o of bots)if(o!==b&&!o.done&&o.d>b.d&&o.d-b.d<8&&Math.abs(o.r-b.r)<2&&b.v>o.v)b.v=Math.max(o.v,b.v-10*h)
   b.time+=h
   b.d=Math.min(t.total??t.L,b.d+h*b.v/clamp(1-b.r*curve,.81,1.21))
   b.done=b.d>=(t.total??t.L)
+ }
+ for(let i=0;i<bots.length;i++){
+  if(!s.finished&&s.time>0&&s.d<(t.total??t.L))contact(s,bots[i],t)
+  for(let j=0;j<i;j++)contact(bots[j],bots[i],t)
  }
 }
 export function strikes(s,d,r){

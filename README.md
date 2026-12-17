@@ -16,6 +16,12 @@ El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidens
 
 El mapa muestra el relieve del circuito y la posición de los pilotos. En carrera puedes ver el nombre de cada rival sobre su coche. Al terminar, la cámara presenta el coche ganador junto a tus resultados.
 
+## Versión 2.10 · Choques entre coches
+
+La orientación y el tamaño de las carrocerías determinan dónde se tocan. Los alcances transfieren velocidad y los golpes descentrados hacen girar los coches. El daño y el sonido dependen de la velocidad de aproximación. Las masas del juego son estimaciones para equilibrar los impactos.
+
+VEX, NITRO, KRYPT, RUSH, ONYX, BLITZ y FANG conservan sus gamertags durante el campeonato.
+
 ## Versión 2.9 · Gráficos móviles
 
 En **HD → Automática**, el juego mide la frecuencia de cuadros durante la carrera y adapta la resolución, la distancia de dibujo y los reflejos. Reduce la carga si el ritmo cae y espera una recuperación estable antes de subir la calidad. El tamaño de los controles se mantiene al cambiar la resolución. Se conservan las preferencias manuales guardadas.
