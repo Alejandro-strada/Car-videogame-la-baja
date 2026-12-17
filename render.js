@@ -106,6 +106,7 @@ export function createView(canvas,rain,mode=2,mobile=false){
  // Stable streaks move continuously between frames, even on slower displays.
  const random=rng(1972)
  const drops=Array.from({length:1400},()=>({x:random(),y:random(),depth:.32+.68*random()}))
+ const beads=Array.from({length:90},()=>({x:random(),y:random(),r:1.5+random()*3.2,life:random()}))
  const mist=[0xffdfbd,0xb2dde8,0xa2bbb8,0xc1daef,0xc6cfef,0x404868].map(c=>new T.Color(c))
  const evening=new T.Color(0xffae63),sunsetFog=new T.Color(0xe18f59)
  function frame(s,{wet,dust},view,show,brake,dt,bots=[],finale=-1){
@@ -254,21 +255,59 @@ export function createView(canvas,rain,mode=2,mobile=false){
   if(wet>.02&&!show){
    const w=rain.width,h=rain.height
    const count=Math.min(drops.length,Math.ceil(w*h*[.00021,.00035,.00058,.0007][quality]))
-   g.strokeStyle='rgba(222,238,255,'+(.49*wet)+')';g.lineWidth=1.25;g.beginPath()
-   for(let j=0;j<count;j++){
-    const drop=drops[j],z=drop.depth
-    const dx=(-165+v*(drop.x-.5)*31)*z,dy=(790+v*7)*z
-    drop.x+=dx*dt/w;drop.y+=dy*dt/h
-    if(drop.y>1){drop.y-=1;drop.x=random()}
-    const x=drop.x*w,y=drop.y*h
-    if(t.id===3){g.moveTo(x+z*3,y);g.arc(x,y,z*3,0,TAU)}
-    else{g.moveTo(x,y);g.lineTo(x+dx*.017,y+dy*.017)}
-   }if(t.id===3){g.fillStyle="#ffffffbc";g.fill()}else g.stroke()
+   if(t.id===3){
+    for(let layer=0;layer<2;layer++){
+     g.fillStyle=`rgba(236,246,255,${(layer?.68:.28)*wet})`
+     g.beginPath()
+     for(let j=layer;j<count;j+=2){
+      const drop=drops[j],z=drop.depth
+      const dx=(-90+Math.sin(clock*2.2+j)*42+v*(drop.x-.5)*22)*z,dy=(240+v*4)*z
+      drop.x+=dx*dt/w;drop.y+=dy*dt/h
+      if(drop.y>1){drop.y-=1;drop.x=random()}
+      const x=drop.x*w,y=drop.y*h,r=z*(layer?3.4:2.1)
+      g.moveTo(x+r,y);g.arc(x,y,r,0,TAU)
+     }
+     g.fill()
+    }
+   }else{
+    for(let layer=0;layer<3;layer++){
+     const lo=[0,.55,.8][layer],hi=[.55,.8,1.1][layer]
+     g.strokeStyle=`rgba(218,236,255,${(.18+layer*.16)*wet})`
+     g.lineWidth=.7+layer*.6
+     g.beginPath()
+     for(let j=0;j<count;j++){
+      const drop=drops[j],z=drop.depth
+      if(z<lo||z>=hi)continue
+      const dx=(-165+v*(drop.x-.5)*34)*z,dy=(840+v*8)*z
+      drop.x+=dx*dt/w;drop.y+=dy*dt/h
+      if(drop.y>1){drop.y-=1;drop.x=random()}
+      const x=drop.x*w,y=drop.y*h,streak=.013+layer*.006
+      g.moveTo(x,y);g.lineTo(x+dx*streak,y+dy*streak)
+     }
+     g.stroke()
+    }
+   }
    if(view===3){
+    const angle=-1.38+1.16*Math.cos(clock*5),arm=.48*h
+    if(t.id!==3){
+     for(const b of beads){
+      b.life-=dt*(.14+wet*.2);b.y-=(v*.0032+.008)*dt;b.x+=(b.x-.5)*v*.002*dt
+      if(b.life<=0||b.y<0||b.x<0||b.x>1){b.x=random();b.y=.12+.84*random();b.life=.5+.5*random()}
+      const bx=b.x*w,by=b.y*h
+      for(const wx of [.29*w,.7*w]){
+       const dx=bx-wx,dy=by-h,dist=Math.hypot(dx,dy)
+       if(dist<arm&&Math.abs(Math.atan2(dy,dx)-angle)<.14){b.life=0;break}
+      }
+      if(b.life<=0)continue
+      g.fillStyle=`rgba(210,232,250,${.38*wet*b.life})`
+      g.beginPath();g.arc(bx,by,b.r,0,TAU);g.fill()
+      g.fillStyle=`rgba(255,255,255,${.55*wet*b.life})`
+      g.beginPath();g.arc(bx-b.r*.32,by-b.r*.32,b.r*.32,0,TAU);g.fill()
+     }
+    }
     g.strokeStyle='#191919';g.lineWidth=5
-    const angle=-1.38+1.16*Math.cos(clock*5)
     for(const x of [.29*w,.7*w]){
-     g.beginPath();g.moveTo(x,h);g.lineTo(x+.47*h*Math.cos(angle),h+.47*h*Math.sin(angle));g.stroke()
+     g.beginPath();g.moveTo(x,h);g.lineTo(x+arm*Math.cos(angle),h+arm*Math.sin(angle));g.stroke()
     }
    }
   }

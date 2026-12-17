@@ -76,15 +76,45 @@ export function terrain(t){
  const rivalLights={value:Array.from({length:7},()=>new T.Vector4())}
  let time={value:0},wet={value:0},lamps={value:new T.Vector4()},glow={value:0}
  const road=new T.MeshStandardMaterial({map:roadTex,side:T.DoubleSide,normalMap:normal,normalScale:new T.Vector2(.8,.8)})
- const earth=new T.MeshStandardMaterial({map:t.id===2||t.id===4?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.48,.48),color:[0xffd1a4,0xffe8c8,0xffcf90,0xffffff,0x7ea277,0x736769][t.id],side:T.DoubleSide})
+ const earth=new T.MeshStandardMaterial({map:t.id===2||t.id===4?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.65,.65),color:[0xffd1a4,0xffe8c8,0xffcf90,0xffffff,0x7ea277,0x736769][t.id],side:T.DoubleSide})
  earth.color.multiplyScalar(1.77)
- if(t.id===3){earth.map=null;earth.color.set(0xcfdff4)}
+ if(t.id===3){earth.map=null;earth.color.set(0xdceaff)}
+ earth.customProgramCacheKey=()=>"earth-"+t.id
+ earth.onBeforeCompile=sh=>{
+  sh.uniforms.moisture=wet;sh.uniforms.sand={value:mud};sh.uniforms.stone={value:rockTex}
+  sh.vertexShader='varying vec3 earthPoint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n earthPoint=position;')
+  sh.fragmentShader='varying vec3 earthPoint;uniform float moisture;uniform sampler2D sand,stone;\n'+sh.fragmentShader
+   .replace('#include <map_fragment>',t.id===3?`
+    vec2 p=earthPoint.xz;
+    float drift=.5+.32*sin(p.x*.13+p.y*.07)+.18*cos(p.y*.29-p.x*.19);
+    float micro=fract(sin(dot(floor(p*18.),vec2(12.9898,78.233)))*43758.5453);
+    vec3 snowBase=mix(vec3(.74,.84,.96),vec3(1.,1.,1.),smoothstep(.2,.88,drift));
+    snowBase+=vec3(.12,.14,.18)*step(.972,micro);
+    diffuseColor.rgb*=snowBase;
+   `:`
+    vec2 p=earthPoint.xz;
+    vec3 macro=texture2D(sand,p*.024).rgb;
+    vec3 mid=texture2D(sand,p*.115).rgb;
+    vec3 rockD=texture2D(stone,p*.075).rgb;
+    float grit=fract(sin(dot(floor(p*14.),vec2(12.9898,78.233)))*43758.5453);
+    diffuseColor.rgb*=clamp(.64+1.65*macro.g,.62,1.38)*clamp(.78+.95*mid.r,.72,1.28);
+    diffuseColor.rgb=mix(diffuseColor.rgb,rockD*1.45,smoothstep(.52,.82,macro.r)*.45);
+    diffuseColor.rgb*=.92+.18*grit;
+    diffuseColor.rgb*=1.-.26*moisture;
+   `)
+   .replace('#include <roughnessmap_fragment>',t.id===3?`
+    float sparkle=fract(sin(dot(floor(earthPoint.xz*24.),vec2(41.1,91.7)))*19374.2);
+    float roughnessFactor=mix(.82,.14,step(.965,sparkle));
+   `:`
+    float roughnessFactor=.94-.32*moisture;
+   `)
+ }
  const dry=new T.Color([0xffdea4,0xffefca,0xffc99d,0xffffff,0xffecd3,0x66616b][t.id]).multiplyScalar(1.94),damp=new T.Color(0xc4a79a)
  road.customProgramCacheKey=()=>"route-"+t.id
  road.onBeforeCompile=sh=>{
   sh.uniforms.rivalLights=rivalLights;sh.uniforms.time=time;sh.uniforms.lampFrame=lamps;sh.uniforms.glow=glow
   sh.vertexShader='varying vec3 routePoint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n routePoint=position;')
-  sh.uniforms.moisture=wet;sh.uniforms.sand={value:mud};sh.uniforms.verge={value:earth.map}
+  sh.uniforms.moisture=wet;sh.uniforms.sand={value:mud};sh.uniforms.verge={value:earth.map||mud}
   sh.fragmentShader='varying vec3 routePoint;uniform float time;uniform vec4 rivalLights[7];uniform vec4 lampFrame;uniform float glow;uniform float moisture; uniform sampler2D sand,verge;\n'+sh.fragmentShader
    .replace('#include <map_fragment>',`
     vec2 q=vMapUv;
@@ -111,14 +141,14 @@ export function terrain(t){
     clay*=1.-rut*(.23+.067*grooves+.105*tread)-.37*puddle;
     clay*=1.+.105*smoothstep(.05,.12,abs(line))-.14*roughEdge;
     clay=mix(clay,texture2D(verge,q*vec2(1.9,2.1)).rgb,roughEdge*.83);
-    ${t.id===3?'clay=vec3(.54,.63,.72)*(.68+detail.g*1.6-.22*rut);':t.id===5?'clay=vec3(.23+detail.g*.36)+vec3(2.8,2.2,.8)*step(abs(q.x-.5),.006)*step(.45,fract(q.y*3.));':''}
+    ${t.id===3?'clay=mix(vec3(.78,.86,.95),vec3(.44,.57,.72),rut*(1.-roughEdge))*(.76+detail.g*1.15);':t.id===5?'clay=vec3(.23+detail.g*.36)+vec3(2.8,2.2,.8)*step(abs(q.x-.5),.006)*step(.45,fract(q.y*3.));':''}
     float grit=smoothstep(.105,.21,detail.r+soil.r*.19);
     clay*=1.+(grit-.48)*.25*(1.-puddle);
     ${t.id===5?'clay+=vec3(.9)*smoothstep(.457,.461,abs(q.x-.5))*(1.-smoothstep(.468,.471,abs(q.x-.5)));':''}
     diffuseColor.rgb*=clay;
    `)
    .replace('#include <roughnessmap_fragment>',`
-    float roughnessFactor=mix(.95-.18*moisture,.235,puddle);
+    ${t.id===3?'float roughnessFactor=mix(.78,.18,rut*(1.-roughEdge));':'float roughnessFactor=mix(.95-.26*moisture,.12,puddle);'}
    `)
    .replace('#include <normal_fragment_maps>',`
     vec3 mapN=texture2D(normalMap,vNormalMapUv*vec2(5.2,5.2)).xyz*2.-1.;
