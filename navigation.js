@@ -3,11 +3,12 @@ import {clamp} from './sim.mjs'
 
 // The navigation camera shares terrain and instances with the driving scene.
 // No second WebGL context or full-resolution readback is needed.
-export function navigation(renderer){
+export function navigation(renderer,mobile=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(51,1,2,500)
  const sun=new T.DirectionalLight(0xffedcf,2.45)
  sun.position.set(4,5,2);scene.add(sun,new T.HemisphereLight(0xe0eeff,0xba8856,1.32))
  const map=document.getElementById('map'),outline=document.getElementById('outline')
+ if(mobile){map.width=260;map.height=205}
  const group=new T.Group();scene.add(group)
  const pos=new T.Vector3(),base=new T.Vector3()
  let last=-1,menuDrawn=false
@@ -22,6 +23,7 @@ export function navigation(renderer){
   group.clear();last=-1;menuDrawn=false
   for(const m of world.group.children){
    const type=m.userData.kind
+   if(mobile&&['cliff','cactus','pine','blossom'].includes(type))continue
    if(!type||!['road','bank','pine','boulder','cliff','cactus','water','ridge','blossom','building'].includes(type))continue
    const color=palette[type]??{building:0xc18150,blossom:0xf399ba,road:0xcfa978,bank:0x73543b,pine:0x164d42,boulder:0x91674a,cliff:0x926041,cactus:0x4a7646,water:0x287384,ridge:0x855537}[type]
    if(!materials.has(type))materials.set(type,new T.MeshLambertMaterial({color,side:T.DoubleSide,flatShading:true}))
@@ -35,7 +37,7 @@ export function navigation(renderer){
   }
  }
  function draw(t,s,bots,menu,clock){
-  if(menu?menuDrawn:clock-last<.049)return
+  if(menu?menuDrawn:clock-last<(mobile?.099:.049))return
   last=clock;menuDrawn=menu
   const c=menu?outline:map,g=c.getContext('2d'),w=c.width,h=c.height
   let p=t.at(s.d,s.r),a=p.a+s.yaw-s.slip

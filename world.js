@@ -4,7 +4,7 @@ import {TAU,rng,clamp,mix,wrap} from './sim.mjs'
 
 import {terrain,stoneMaterial} from './materials.js'
 import {cliff,cactus,cactusMat,vegetation} from './nature.js'
-export function environment(t){
+export function environment(t,mobile=false){
  const group=new T.Group(),R=rng(t.seed),coast=t.id===1,pine=t.id>=2
  const {rivalLights,time,earth,road,dry,mud,wet,lamps,glow}=terrain(t)
  function add(geo,m,x=0,y=0,z=0,a=0){
@@ -75,7 +75,7 @@ export function environment(t){
   let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals()
   add(geo,earth).userData.kind='bank'
  }
- const shapes={post:new T.BoxGeometry(),block:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(1,0),boulder:cliff(11),cliff:cliff(27),trunk:new T.CylinderGeometry(.58,1,1,9),cactus:cactus()}
+ const shapes={post:new T.BoxGeometry(),block:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(1,0),boulder:cliff(11),cliff:cliff(mobile?16:27),trunk:new T.CylinderGeometry(.58,1,1,9),cactus:cactus(mobile)}
  shapes.blossom=new T.DodecahedronGeometry(1,1)
  shapes.building=shapes.block;shapes.light=shapes.block
  const finishes={snow:new T.MeshStandardMaterial({color:0xd8e7f9,roughness:.82}),light:new T.MeshBasicMaterial({color:0xffe3ab}),boulder:stoneMaterial(),cliff:stoneMaterial(),cactus:cactusMat()}
@@ -349,7 +349,7 @@ export function environment(t){
    for(let chunk of chunks.values()){
     const mesh=new T.InstancedMesh(shapes[type],mat,chunk.length)
     chunk.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);if(type==='post')posts[i>>1].parts.push([mesh,i,matrix])})
-    mesh.castShadow=type!=='grass'&&type!=='stone';mesh.receiveShadow=true
+    mesh.castShadow=type!=='grass'&&type!=='stone'&&!(mobile&&type==='cliff');mesh.receiveShadow=true
     mesh.computeBoundingSphere();mesh.userData.kind=type
     mesh.userData.range=({snow:180,pane:320,rail:265,building:320,light:330,blossom:185,grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
     group.add(mesh)

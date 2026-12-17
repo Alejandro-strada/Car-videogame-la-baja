@@ -2,7 +2,7 @@ import * as T from 'three'
 import {vehicle} from './car.js'
 import {strikes} from './race.mjs'
 const zero=new T.Matrix4().makeScale(0,0,0)
-export function raceView(scene){
+export function raceView(scene,mobile=false){
  const cache=[],pieces=[],box=new T.BoxGeometry(),white=new T.MeshStandardMaterial({color:0xffefce}),red=new T.MeshStandardMaterial({color:0xef3916})
  function clear(world){
   for(const b of cache)if(b)b.group.visible=false
@@ -37,7 +37,7 @@ export function raceView(scene){
   for(const b of bots){
    // Each base model may appear twice in a full grid.
    const slot=b.i>=8?16+(b.i-8)*6+b.id:b.i<3?b.id:6+b.id
-   const m=cache[slot]??(cache[slot]=vehicle(b.id))
+   const m=cache[slot]??(cache[slot]=vehicle(b.id,mobile,true))
    if(b.i>=8)m.customize(b.setup)
    if(!m.group.parent)scene.add(m.group)
    const delta=b.d-s.d

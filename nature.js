@@ -16,12 +16,13 @@ export function cliff(detail){
  }
  o.computeVertexNormals();return o
 }
-export function cactus(){
+export function cactus(mobile=false){
+ const sides=mobile?7:12
  const pieces=[]
  function limb(points,r){
   let p=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a)))
-  let tube=new T.TubeGeometry(p,12,r,12,false)
-  const top=new T.SphereGeometry(r,12,6).translate(...points.at(-1))
+  let tube=new T.TubeGeometry(p,mobile?8:12,r,sides,false)
+  const top=new T.SphereGeometry(r,sides,mobile?4:6).translate(...points.at(-1))
   pieces.push(tube,top)
  }
  limb([[0,-.04,0],[0,.32,0],[.012,.68,.004],[.009,.975,.007]],.033)

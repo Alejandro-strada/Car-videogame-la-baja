@@ -16,11 +16,17 @@ El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidens
 
 El mapa muestra el relieve del circuito y la posición de los pilotos. En carrera puedes ver el nombre de cada rival sobre su coche. Al terminar, la cámara presenta el coche ganador junto a tus resultados.
 
+## Versión 2.9 · Gráficos móviles
+
+En **HD → Automática**, el juego mide la frecuencia de cuadros durante la carrera y adapta la resolución, la distancia de dibujo y los reflejos. Reduce la carga si el ritmo cae y espera una recuperación estable antes de subir la calidad. El tamaño de los controles se mantiene al cambiar la resolución. Se conservan las preferencias manuales guardadas.
+
+En teléfono se simplifican los detalles pequeños de los rivales, los cactus y el relieve distante. El minimapa se actualiza por separado. La calidad automática es la opción inicial en pantallas táctiles.
+
 ## Versión 2.8 · Teléfonos
 
 Abre la misma web en un navegador con WebGL 2. Juega en vertical u horizontal. Desliza el panel de configuración para ver más opciones. El botón de inicio queda fijo.
 
-Usa la izquierda para girar y la derecha para acelerar, frenar o derrapar. Puedes deslizar el dedo entre botones del mismo grupo. En Controles puedes elegir el volante y activar la aceleración automática, que deja de acelerar al frenar o derrapar. La calidad inicial en pantallas táctiles es Rendimiento. Puedes cambiarla en HD.
+Usa la izquierda para girar y la derecha para acelerar, frenar o derrapar. Puedes deslizar el dedo entre botones del mismo grupo. En Controles puedes elegir el volante y activar la aceleración automática, que deja de acelerar al frenar o derrapar. Puedes cambiar la calidad en HD.
 
 ## Versión 2.7
 

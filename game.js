@@ -17,10 +17,10 @@ function touchUI(){
 }
 if(phone.matches&&!touchMode)touchMode=1
 touchUI()
-let quality=phone.matches?0:2
+let quality=phone.matches?4:2
 try{
  const saved=localStorage.getItem('baja-quality')
- if(['0','1','2','3'].includes(saved))quality=Number(saved)
+ if(['0','1','2','3'].includes(saved)||(phone.matches&&saved==='4'))quality=Number(saved)
 }catch{}
 let spec
 const roster=[3,0,1,2,4,5]
@@ -28,7 +28,7 @@ import {grid,rank,advance,levels} from './race.mjs'
 let rivalsCount=3,versus=true,difficulty=0,bots=[]
 import {route,cars,tracks,step,initial,forecast,reset,TAU,clamp,wrap} from './sim.mjs'
 import {createView} from './render.js'
-const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v
+const $=id=>document.getElementById(id),txt=(id,v)=>{const node=$(id),text=String(v);if(node.textContent!==text)node.textContent=text}
 const paths={next:'M4 12h16m-7-7 7 7-7 7',prev:'M20 12H4m7-7-7 7 7 7',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',cup:'M7 3h10v7a5 5 0 0 1-10 0zM7 5H2q0 7 5 7m10-7h5q0 7-5 7m-5 3v5m-5 1h10',keys:'M2 5h20v14H2zM6 9h.1M10 9h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8',full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',sound:'M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14',mute:'M3 9h4l6-5v16l-6-5H3zM17 10l5 5m-5 0 5-5',pause:'M9 5v14m6-14v14',close:'M5 5l14 14M19 5 5 19',weather:'M7 19a5 5 0 1 1 1-10 6 6 0 0 1 11 3 3.5 3.5 0 0 1 0 7Z M3 4l1 1M9 2v2m6-1-1 1'}
 const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[n]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
@@ -95,7 +95,8 @@ function page(name){
 function on(id,fn){$(id).onclick=()=>{document.activeElement.blur();fn()}}
 function displayOptions(){
  const sizes=['Baja','Media','Alta','Ultra']
- modal('graphics','Gráficos','<p>Calidad de imagen y distancia de dibujo</p>'+sizes.map((name,i)=>'<button class="shop qualityPick" aria-pressed="'+(quality===i)+'" id="quality'+i+'">'+name+'<b>'+['Rendimiento','Equilibrada','Detalle','Máximo'][i]+'</b></button>').join('')+'<p class="tip">Si la imagen se entrecorta, baja la calidad. El cambio se guarda en este navegador.</p>')
+ if(phone.matches)sizes.push('Automática')
+ modal('graphics','Gráficos','<p>Calidad de imagen y distancia de dibujo</p>'+sizes.map((name,i)=>'<button class="shop qualityPick" aria-pressed="'+(quality===i)+'" id="quality'+i+'">'+name+'<b>'+['Rendimiento','Equilibrada','Detalle','Máximo','Adaptativa'][i]+'</b></button>').join('')+'<p class="tip">'+(phone.matches?'Automática ajusta la nitidez, los reflejos y el alcance de la vista según el rendimiento durante la carrera.':'Si la imagen se entrecorta, baja la calidad.')+' El cambio se guarda en este navegador.</p>')
  sizes.forEach((_,i)=>on('quality'+i,()=>{
   quality=i;view?.setQuality(i)
   try{localStorage.setItem('baja-quality',i)}catch{}
@@ -116,7 +117,7 @@ function raceMenu(race,level=difficulty){
  for(const [id,v] of Object.entries({stageLabel:'Circuito   /   0'+(ti+1)+' de 0'+tracks.length,stage:t.name,stageMeta:t.zone+'  ·  '+km(t.L),carLabel:'Coche   /   0'+(roster.indexOf(ci)+1)+' de 06',model:cars[ci].name+' ’'+cars[ci].year%100,modelMeta:cars[ci].country+'  ·  '+cars[ci].motor+'  ·  '+cars[ci].desc,best:format(best())}))txt(id,v)
 
  try{
-  if(!view)view=createView($('world'),$('rain'),quality)
+  if(!view)view=createView($('world'),$('rain'),quality,phone.matches)
   view.select(t,ci);view.customize(setup(ci))
   $('garage').textContent='Garaje · Nivel '+level()+' · '+profile.credits+' CR'
   $('start').innerHTML=(owned(ci)?'Iniciar carrera':'Desbloquear · '+cars[ci].cost+' CR')+icon('next')
@@ -273,7 +274,11 @@ window.addEventListener('keyup',e=>{delete keys[e.code]})
 window.addEventListener('blur',()=>{keys={};pause()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 
+let lastTick=-1
 function dial(rev){
+ const tick=Math.floor(rev*55)
+ if(tick===lastTick)return
+ lastTick=tick
  let g=$('rpm').getContext('2d');g.clearRect(0,0,420,420)
  let b=g.createRadialGradient(210,210,23,210,210,194);b.addColorStop(0,'#12171a55');b.addColorStop(1,'#101518bc')
  g.beginPath();g.arc(210,210,190,0,TAU);g.fillStyle=b;g.fill()

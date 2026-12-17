@@ -2,8 +2,8 @@ import * as T from 'three'
 
 // Sample the landscape in the clear coat without changing the diffuse HDR lighting.
 // Update one side per capture to avoid rendering six extra views per frame.
-export function reflections(renderer,scene){
- const cube=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+export function reflections(renderer,scene,mobile=false){
+ const cube=new T.WebGLCubeRenderTarget(mobile?64:128,{type:renderer.extensions.has("EXT_color_buffer_float")?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const probe=new T.CubeCamera(.26,1900,cube)
  const strength={value:0}
  let face=0,last=-1,key=''
@@ -30,15 +30,16 @@ export function reflections(renderer,scene){
   coat(car.paint,false);coat(car.glass,true)
   strength.value=cockpit?0:show?1:[0,0,.73,.98][quality]
   const next=stage+':'+show+':'+podium+':'+quality
-  if(!strength.value||next===key&&(show||clock-last<(quality===3?.026:.057)))return
+  if(!strength.value||next===key&&(show||clock-last<(mobile?.105:quality===3?.026:.057)))return
   const shadows=renderer.shadowMap.autoUpdate
   renderer.shadowMap.autoUpdate=false
   car.group.visible=false
   probe.position.copy(car.group.position);probe.position.y+=1.09
   try{
-   if(next!==key){
+   if(next!==key&&(!mobile||show||!key)){
     probe.update(renderer,scene);key=next;face=0
    }else{
+    key=next
     probe.updateMatrixWorld()
     renderer.setRenderTarget(cube,face)
     renderer.render(scene,probe.children[face])

@@ -8,7 +8,8 @@ export function tex(w,h,draw){
  let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  return t
 }
-export function vehicle(model){
+export function vehicle(model,mobile=false,rival=false){
+ const lightModel=mobile&&rival
  const mustang=model===3,id=mustang?0:model%4
  const data=cars[model],usa=id===0,it=id===1,jp=id===2
  const group=new T.Group(),body=new T.Group(),wheels=[]
@@ -49,17 +50,17 @@ export function vehicle(model){
   for(let [m,list] of layers){add(mergeGeometries(list),m,0,0,0,parent);list.forEach(g=>g.dispose())}
  }
  function add(geo,m,x=0,y=0,z=0,parent=body){
-  let obj=new T.Mesh(geo,m);obj.position.set(x,y,z);obj.castShadow=!m.transparent;obj.receiveShadow=true;parent.add(obj);return obj
+  let obj=new T.Mesh(geo,m);obj.position.set(x,y,z);obj.castShadow=!m.transparent&&(!mobile||m===paint||m===rubber||m===dark);obj.receiveShadow=true;parent.add(obj);return obj
  }
- function box(x,y,z,w,h,d,m,r=0,p=body){return add(r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d),m,x,y,z,p)}
+ function box(x,y,z,w,h,d,m,r=0,p=body){return add(r?new RoundedBoxGeometry(w,h,d,mobile?1:2,r):new T.BoxGeometry(w,h,d),m,x,y,z,p)}
  function cyl(x,y,z,r,len,m,axis='z',p=body,n=40){
-  let o=add(new T.CylinderGeometry(r,r,len,n),m,x,y,z,p)
+  let o=add(new T.CylinderGeometry(r,r,len,lightModel?Math.min(n,20):n),m,x,y,z,p)
   if(axis==='x')o.rotation.z=pi/2
   if(axis==='z')o.rotation.x=pi/2
   return o
  }
  const shell=(x,y,z,rx,ry,rz,m)=>add(new T.SphereGeometry(1,24,16),m,x,y,z).scale.set(rx,ry,rz)
- function ring(x,y,z,r,t,m,p=body){return add(new T.TorusGeometry(r,t,8,48),m,x,y,z,p)}
+ function ring(x,y,z,r,t,m,p=body){return add(new T.TorusGeometry(r,t,mobile?5:8,lightModel?20:mobile?36:48),m,x,y,z,p)}
  function curve(points,r,m){
   return add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),Math.max(8,points.length*2),r,6,false),m)
  }
@@ -100,13 +101,13 @@ export function vehicle(model){
   return [s*(width(z)+.021*sin(pi*f)-.073*f**4+shoulder-waist+.009*bell(f-.72,.052)+offset),y,z]
  }
  box(0,.355,0,1.38,.268,l*1.86,black,.052)
- grid(112,52,(f,u)=>{let z=mix(-l,l,f),x=u*2-1;return [x*topWidth(z),bonnet(z,x),z]},paint)
+ grid(lightModel?56:112,lightModel?24:52,(f,u)=>{let z=mix(-l,l,f),x=u*2-1;return [x*topWidth(z),bonnet(z,x),z]},paint)
  for(let s of [-1,1]){
   grid(112,9,(f,u)=>{
    let z=mix(-l,l,f),a=u*pi*.5
    return [s*(topWidth(z)+.061*sin(a)),hip(z)-.046+(bonnet(z,1)-hip(z)+.046)*cos(a),z]
   },paint)
-  grid(256,24,(f,u)=>{
+  grid(lightModel?128:256,lightModel?12:24,(f,u)=>{
    let z=mix(-l,l,f),y=mix(hip(z)-.046,arch(z),u)
    let v=side(z,y,s);v[0]=mix(width(z)*s,v[0],clamp(u*5));return v
   },paint)
@@ -431,7 +432,7 @@ export function vehicle(model){
   cyl(0,0,0,.374,.226,rubber,'x',tire,64)
   rim(.087,.317,.057,rubber);rim(.119,.264,.027,rubber)
   for(let j of [0,1,2])rim(.143,.292+j*.012,.003,dark)
-  for(let j=0;j<38;j++)for(let k of [-1,1]){
+  if(!lightModel)for(let j=0;j<38;j++)for(let k of [-1,1]){
    const a=TAU*(j+.18*k)/38
    box(k*.042,.374*cos(a),.374*sin(a),.092,.024,.042,rubber,0,tire).rotation.set(a,.28*k,0)
    const b=a+.04*k
@@ -450,7 +451,7 @@ export function vehicle(model){
   rim(.2,.036,.005,chrome)
   for(let j=0;j<5;j++)cyl(s*.2,.059*cos(j*TAU/5),.059*sin(j*TAU/5),.011,.019,chrome,'x',tire,6)
   add(new T.PlaneGeometry(.778,.778),tireInk,s*.149,0,0,tire).rotation.y=s*pi/2
-  for(let j=0;j<16;j++){
+  if(!lightModel)for(let j=0;j<16;j++){
    const a=TAU*j/16
    cyl(s*.159,.145*cos(a),.145*sin(a),.007,.004,black,'x',tire,6)
   }

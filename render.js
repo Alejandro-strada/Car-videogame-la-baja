@@ -1,3 +1,4 @@
+import {adaptive} from './adaptive.mjs'
 import {reflections} from './reflections.js'
 import {navigation,names} from './navigation.js'
 import {raceView} from './rivals.js'
@@ -7,11 +8,13 @@ import {skyDome} from './materials.js'
 import {tireSpray} from './spray.js'
 import {vehicle} from './car.js'
 import {rng,TAU,mix,wrap,clamp} from './sim.mjs'
-export function createView(canvas,rain,quality=2){
+export function createView(canvas,rain,mode=2,mobile=false){
+ const tuner=adaptive()
+ let quality,automatic
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,1800)
- const reflect=reflections(renderer,scene)
- const rivals=raceView(scene),nav=navigation(renderer)
+ const reflect=reflections(renderer,scene,mobile)
+ const rivals=raceView(scene,mobile),nav=navigation(renderer,mobile)
  const sun=new T.DirectionalLight(0xffdfad,2.4),ambient=new T.HemisphereLight(0xfff4ea,0xec9b66,1.64)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
@@ -60,31 +63,35 @@ export function createView(canvas,rain,quality=2){
      world.group.traverse(o=>{if(o.isMesh){objects.add(o.geometry);objects.add(o.material);if(o.material.map&&!o.material.map.userData.shared)objects.add(o.material.map);if(o.isInstancedMesh)o.dispose()}})
      objects.forEach(o=>o.dispose())
     }
-    t=track;spray.surface(t.id);trails.material.color.set(t.id===3?0x758caa:0x361801);world=environment(t);scene.add(world.group);nav.load(world,t.id)
+    t=track;spray.surface(t.id);trails.material.color.set(t.id===3?0x758caa:0x361801);world=environment(t,mobile);scene.add(world.group);nav.load(world,t.id)
    }
    if(current!==id){
     if(car)scene.remove(car.group)
-    current=id;car=models[id]??(models[id]=vehicle(id));scene.add(car.group)
+    current=id;car=models[id]??(models[id]=vehicle(id,mobile));scene.add(car.group)
    }
    clear()
  }
- function clear(){last=null;mark=used=0;marks.setDrawRange(0,0);positions.array.fill(0);positions.needsUpdate=true;spray.clear();follow=undefined;bank=0}
+ function clear(){tuner.reset();last=null;mark=used=0;marks.setDrawRange(0,0);positions.array.fill(0);positions.needsUpdate=true;spray.clear();follow=undefined;bank=0}
  function resize(){
   let w=innerWidth,h=innerHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio,[.85,1.1,1.65,2][quality],Math.sqrt([750000,1450000,2560000,4200000][quality]/(w*h))))
-  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
-  rain.width=w;rain.height=h
+  const ratio=automatic?tuner.current.ratio:[.85,1.1,1.65,2][quality]
+  const budget=automatic?tuner.current.budget:[750000,1450000,2560000,4200000][quality]
+  renderer.setDrawingBufferSize(w,h,Math.min(devicePixelRatio,ratio,Math.sqrt(budget/(w*h))))
+  camera.aspect=w/h;camera.updateProjectionMatrix()
+  if(rain.width!==w||rain.height!==h){rain.width=w;rain.height=h}
  }
  function setQuality(value){
-  quality=value
-  const pixels=[512,1024,2048,3072][value]
+  automatic=value===4
+  tuner.reset()
+  quality=automatic?tuner.current.detail:value
+  const pixels=automatic?1024:[512,1024,2048,3072][value]
   if(sun.shadow.mapSize.x!==pixels){
    sun.shadow.map?.dispose();sun.shadow.map=null
    sun.shadow.mapSize.set(pixels,pixels)
   }
   resize()
  }
- setQuality(quality);window.addEventListener('resize',resize)
+ setQuality(mode);window.addEventListener('resize',resize)
  const g=rain.getContext('2d'),blue=new T.Color(0xc0cfda),gold=new T.Color(0xeab379),day=new T.Color(0xe6bd9b)
  // Stable streaks move continuously between frames, even on slower displays.
  const random=rng(1972)
@@ -92,6 +99,10 @@ export function createView(canvas,rain,quality=2){
  const evening=new T.Color(0xffae63),sunsetFog=new T.Color(0xe18f59)
  function frame(s,{wet,dust},view,show,brake,dt,bots=[],finale=-1){
   const podium=finale>=0
+  if(automatic&&!show&&tuner.sample(dt)){
+   quality=tuner.current.detail
+   resize()
+  }
   rivals.draw(t,bots,s,dt,spray,wet)
   clock+=dt
   const speed=Math.abs(s.v),p=t.at(show?(podium?12:[34,67,78,48,58,62][t.id]):s.d,show?0:s.r),a=p.a+(show?0:s.yaw),v=show?0:speed
@@ -188,7 +199,11 @@ export function createView(canvas,rain,quality=2){
   }
   world.wet.value=t.id===3?.04:wet
   world.lamps.value.set(p.x,p.z,-Math.sin(a),Math.cos(a));world.glow.value=brake?1.47:.52
-  for(const m of world.group.children)if(m.userData.range)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+m.userData.range*[.53,.76,1,1.24][quality]
+  const range=[.53,.76,1,1.24][quality]
+  for(const m of world.group.children)if(m.userData.range){
+   const radius=m.boundingSphere.radius+m.userData.range*range
+   m.visible=camera.position.distanceToSquared(m.boundingSphere.center)<radius*radius
+  }
   ambient.color.set(0xfff4ec).lerp(blue,wet)
   uniforms.wet.value=wet;uniforms.dust.value=dust
   scene.fog.color.copy(day).lerp(sunsetFog,dusk*.66).lerp(blue,wet).lerp(gold,dust)
