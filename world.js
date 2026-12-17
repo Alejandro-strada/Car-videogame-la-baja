@@ -6,7 +6,7 @@ import {terrain,stoneMaterial} from './materials.js'
 import {cliff,cactus,cactusMat,vegetation} from './nature.js'
 export function environment(t){
  const group=new T.Group(),R=rng(t.seed),coast=t.id===1,pine=t.id===2
- const {earth,road,dry,mud,wet,lamps,glow}=terrain(t)
+ const {time,earth,road,dry,mud,wet,lamps,glow}=terrain(t)
  function add(geo,m,x=0,y=0,z=0,a=0){
   let o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.y=-a;o.receiveShadow=true;group.add(o);return o
  }
@@ -214,5 +214,5 @@ export function environment(t){
     group.add(mesh)
    }
  }
- return {group,road,dry,mud,wet,lamps,glow,posts,edge:t.w}
+ return {time,water,group,road,dry,mud,wet,lamps,glow,posts,edge:t.w}
 }

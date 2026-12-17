@@ -5,7 +5,7 @@ import {environment} from './world.js'
 import {skyDome} from './materials.js'
 import {tireSpray} from './spray.js'
 import {vehicle} from './car.js'
-import {TAU,mix,wrap,clamp} from './sim.mjs'
+import {rng,TAU,mix,wrap,clamp} from './sim.mjs'
 export function createView(canvas,rain){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,1800)
@@ -75,6 +75,10 @@ export function createView(canvas,rain){
  }
  resize();window.addEventListener('resize',resize)
  const g=rain.getContext('2d'),blue=new T.Color(0xc0cfda),gold=new T.Color(0xeab379),day=new T.Color(0xe6bd9b)
+ // Stable streaks move continuously between frames, even on slower displays.
+ const random=rng(1972)
+ const drops=Array.from({length:1400},()=>({x:random(),y:random(),depth:.32+.68*random()}))
+ const evening=new T.Color(0xffae63),sunsetFog=new T.Color(0xe18f59)
  function frame(s,{wet,dust},view,show,brake,dt,bots=[],finale=-1){
   const podium=finale>=0
   rivals.draw(t,bots,s,dt,spray,wet)
@@ -126,8 +130,13 @@ export function createView(canvas,rain){
   }
   camera.updateProjectionMatrix()
   sky.position.copy(camera.position)
+  const dusk=(podium?1:[.86,.16,.53][t.id])*(1-wet)*(1-dust*.7)
+  uniforms.dusk.value=dusk;uniforms.clock.value=clock
+  uniforms.sun.value.set(.556-.39*dusk,.326-.18*dusk,-.831).normalize()
+  world.time.value=clock
+  if(world.water)world.water.map.offset.set(clock*.032,clock*.094)
   sun.target.position.copy(car.group.position);sun.position.copy(sun.target.position).addScaledVector(uniforms.sun.value,70)
-  sun.color.set(podium?0xffbd76:0xffdfa9)
+  sun.color.set(0xffdfa9).lerp(evening,dusk)
   sun.intensity=(podium?5.2:4.11)-wet*3.35-dust*2.38;ambient.intensity=.62+wet*.41
   scene.environmentIntensity=1.45-.82*wet-.63*dust
   world.wet.value=wet
@@ -135,7 +144,7 @@ export function createView(canvas,rain){
   for(const m of world.group.children)if(m.userData.range)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+m.userData.range
   ambient.color.set(0xfff4ec).lerp(blue,wet)
   uniforms.wet.value=wet;uniforms.dust.value=dust
-  scene.fog.color.copy(day).lerp(blue,wet).lerp(gold,dust)
+  scene.fog.color.copy(day).lerp(sunsetFog,dusk*.66).lerp(blue,wet).lerp(gold,dust)
   scene.fog.density=.00165+wet*.0045+dust*.013
   world.road.color.copy(world.dry).lerp(world.mud,wet);world.road.roughness=.93-.73*wet
   if(!show)tracks(s,p,a)
@@ -159,10 +168,15 @@ export function createView(canvas,rain){
   if(!show)names(g,camera,t,s,bots)
   if(wet>.02&&!show){
    const w=rain.width,h=rain.height
-   g.strokeStyle='rgba(222,238,255,'+(.47*wet)+')';g.lineWidth=1.4;g.beginPath()
-   for(let j=0;j<w*h*.00055*wet;j++){
-    let x=Math.random()*w,y=Math.random()*h
-    g.moveTo(x,y);g.lineTo(x-3+v*(x/w-.5)*.66,y+6+Math.random()*16)
+   const count=Math.min(drops.length,Math.ceil(w*h*.00058))
+   g.strokeStyle='rgba(222,238,255,'+(.49*wet)+')';g.lineWidth=1.25;g.beginPath()
+   for(let j=0;j<count;j++){
+    const drop=drops[j],z=drop.depth
+    const dx=(-165+v*(drop.x-.5)*31)*z,dy=(790+v*7)*z
+    drop.x+=dx*dt/w;drop.y+=dy*dt/h
+    if(drop.y>1){drop.y-=1;drop.x=random()}
+    const x=drop.x*w,y=drop.y*h
+    g.moveTo(x,y);g.lineTo(x+dx*.017,y+dy*.017)
    }g.stroke()
   }
  }

@@ -1,5 +1,7 @@
 # Baja Salvaje
 
+[**Jugar en el navegador**](https://alejandro-strada.github.io/Car-videogame-la-baja/)
+
 ![Carrera en Los Cardones con el Mustang Boss 429](capturas/Carrera-Mustang.jpg)
 
 [Descarga el juego](https://raw.githubusercontent.com/Alejandro-strada/Car-videogame-la-baja/main/index.html) y guarda el archivo como `index.html`. También puedes descargar el repositorio completo desde **Code → Download ZIP** y descomprimirlo.
@@ -40,7 +42,8 @@ La compilación regenera `index.html`. Edita los archivos fuente para conservar 
 - car.js contiene las carrocerías, llantas y accesorios.
 - world.js crea el paisaje, las señales y la terracería.
 - navigation.js dibuja el mapa 3D y los nombres de los pilotos.
-- render.js gestiona cámaras, iluminación y partículas en Three.js.
+- render.js gestiona las cámaras, la iluminación y la lluvia en Three.js.
+- spray.js dibuja el polvo y las salpicaduras de los cuatro coches.
 - game.js contiene los controles, audio, cronómetro y récords.
 - test.mjs simula doce vueltas y prueba el contravolante.
 - race.mjs controla las posiciones y los rivales. rivals.js anima los coches y los postes. race-test.mjs prueba la carrera y los impactos.
