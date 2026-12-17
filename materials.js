@@ -1,0 +1,117 @@
+import * as T from 'three'
+import {RGBELoader} from 'three/examples/jsm/loaders/RGBELoader.js'
+import skyBytes from './media/sky.hdr'
+import gravel from './media/road.webp'
+import gravelNormal from './media/roadN.webp'
+import rock from './media/rock.webp'
+import rockNormal from './media/rockN.webp'
+import soil from './media/mud.webp'
+import land from './media/land.webp'
+const loader=new T.TextureLoader()
+function sample(url,linear=false){
+ const t=loader.load(url);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
+ if(!linear)t.colorSpace=T.SRGBColorSpace
+ t.userData.shared=true;return t
+}
+const roadTex=sample(gravel),normal=sample(gravelNormal,true),rockTex=sample(rock),rockN=sample(rockNormal,true),mud=sample(soil),plants=sample(land)
+export function skyDome(){
+ const data=new RGBELoader().setDataType(T.FloatType).parse(skyBytes.buffer)
+ const bits=new Uint16Array(data.data.length)
+ let high=0,at=0
+ for(let i=0;i<bits.length;i++){
+   if(i%4===0&&data.data[i]>high){at=i/4;high=data.data[i]}
+   bits[i]=T.DataUtils.toHalfFloat(Math.min(data.data[i],12))
+ }
+ const env=new T.DataTexture(bits,data.width,data.height,T.RGBAFormat,T.HalfFloatType)
+ env.flipY=true;env.needsUpdate=true;env.mapping=T.EquirectangularReflectionMapping
+ env.minFilter=env.magFilter=T.LinearFilter;env.wrapS=T.RepeatWrapping
+ const rot=((at%data.width)/data.width-.5)*Math.PI*2+.98
+ const uniforms={wet:{value:0},dust:{value:0},panorama:{value:env},angle:{value:rot},sun:{value:new T.Vector3(.556,.326,-.831).normalize()}}
+ const sky=new T.Mesh(new T.SphereGeometry(1530,48,28),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,uniforms,
+  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 dir;uniform float wet,dust,angle;uniform vec3 sun;uniform sampler2D panorama;
+  float hash(vec2 p){vec3 f=fract(p.xyx*vec3(.1031,.1030,.0973));f+=dot(f,f.yzx+33.33);return fract((f.x+f.y)*f.z);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+  void main(){
+   vec3 d=normalize(dir);float y=max(0.,d.y),light=max(0.,dot(d,sun));
+   vec2 uv=vec2(.5+(atan(d.z,d.x)+angle)*.159155,.5+asin(min(y,.9999))*.31831*(.38+.62*smoothstep(.32,.99,y)));
+   vec3 photo=texture2D(panorama,vec2(uv.x,.602+y*.37)).rgb;
+   vec2 p=d.xz/(y+.05)*vec2(1.55,2.69);
+   float f=0.,amp=.52;
+   for(int i=0;i<6;i++){f+=noise(p)*amp; p=mat2(1.92,.74,-.74,1.92)*p+1.45; amp*=.49;}
+   vec3 col=mix(vec3(.78,.62,.47),vec3(.054,.215,.39),smoothstep(.01,.4,y));
+   col+=min(photo,vec3(1.))*.21;
+   col=mix(col,vec3(.97,.8,.65),smoothstep(.518,.804,f)*smoothstep(.05,.25,y));
+   col=mix(vec3(1.15,.79,.47),col,smoothstep(.0,.18,y));
+   col+=vec3(1.,.62,.23)*(.38*pow(light,12.)+1.61*pow(light,230.))+vec3(14.,10.,5.)*smoothstep(.99961,.9998,light);
+   vec3 clouds=vec3(.2+.46*f+.56*smoothstep(.29,.74,f));
+   col=mix(col,vec3(.18,.25,.33)*(.12+clouds.g*1.36)+.26*exp(-y*12.),wet);
+   col=mix(col,vec3(.56,.651,.71),wet*(1.-smoothstep(.03,.25,y))*.91);
+   col=mix(col,vec3(1.,.54,.205)*(.78+.45*clouds.g),dust*.97);
+   gl_FragColor=vec4(col,1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+  }`
+ }))
+ sky.renderOrder=-5;return {sky,uniforms,env,rot}
+}
+export function terrain(t){
+ let wet={value:0},lamps={value:new T.Vector4()},glow={value:0}
+ const road=new T.MeshStandardMaterial({map:roadTex,side:T.DoubleSide,normalMap:normal,normalScale:new T.Vector2(.8,.8)})
+ const earth=new T.MeshStandardMaterial({map:t.id===2?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.48,.48),color:[0xffd1a4,0xffe8c8,0xffcf90][t.id],side:T.DoubleSide})
+ earth.color.multiplyScalar(1.77)
+ const dry=new T.Color([0xffdea4,0xffefca,0xffc99d][t.id]).multiplyScalar(1.94),damp=new T.Color(0xc4a79a)
+ road.onBeforeCompile=sh=>{
+  sh.uniforms.lampFrame=lamps;sh.uniforms.glow=glow
+  sh.vertexShader='varying vec3 routePoint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n routePoint=position;')
+  sh.uniforms.moisture=wet;sh.uniforms.sand={value:mud};sh.uniforms.verge={value:earth.map}
+  sh.fragmentShader='varying vec3 routePoint;uniform vec4 lampFrame;uniform float glow;uniform float moisture; uniform sampler2D sand,verge;\n'+sh.fragmentShader
+   .replace('#include <map_fragment>',`
+    vec2 q=vMapUv;
+    float shift=.013*sin(q.y*1.12)+.024*sin(q.y*.41);
+    float r=q.x+shift;
+    vec3 soil=texture2D(sand,q*vec2(3.7,3.9)).rgb;
+    vec3 detail=texture2D(map,q*vec2(5.2,5.2)).rgb;
+    vec3 large=texture2D(map,q*.79).rgb;
+    float line=abs(fract((r-.088)*3.)-.5);
+    float rut=1.-smoothstep(.019,.118,abs(line-.17));
+    float grooves=sin(r*2380.+q.y*.3)*sin(r*851.+q.y*.6);
+    float roughEdge=smoothstep(.29,.5,abs(q.x-.5)+.041*sin(q.y*2.8)+.22*(soil.g-.11));
+    float pools=.5+.21*sin(q.y*12.2+sin(q.x*36.))+.16*sin(q.x*31.+q.y*19.)+.15*cos(q.y*8.7-q.x*14.3)+.09*cos(q.x*59.+q.y*43.);
+    float puddle=moisture*smoothstep(.49,.91,pools+.089*rut+(large.g-.118)*2.1);
+    vec3 clay=mix(detail,soil,.22+.29*roughEdge)*clamp(.71+large.g*2.8,.7,1.34);
+    clay*=1.-rut*(.189+.067*grooves)-.37*puddle;
+    clay=mix(clay,texture2D(verge,q*vec2(1.9,2.1)).rgb,roughEdge*.83);
+    diffuseColor.rgb*=clay;
+   `)
+   .replace('#include <roughnessmap_fragment>',`
+    float roughnessFactor=mix(.95-.18*moisture,.155,puddle);
+   `)
+   .replace('#include <normal_fragment_maps>',`
+    vec3 mapN=texture2D(normalMap,vNormalMapUv*vec2(5.2,5.2)).xyz*2.-1.;
+    mapN.xy*=normalScale*(1.-.96*puddle)*(.82+roughEdge*.56);
+    normal=normalize(tbn*mapN);
+   `)
+   .replace('#include <opaque_fragment>',`
+    vec2 offset=routePoint.xz-lampFrame.xy;
+    float longitudinal=dot(offset,lampFrame.zw);
+    float across=abs(dot(offset,vec2(-lampFrame.w,lampFrame.z)));
+    float lightTrail=exp(-6.4*abs(across-.57)-abs(longitudinal-3.)*.94);
+    float beams=smoothstep(1.2,3.3,-longitudinal)*exp(-abs(longitudinal+4.)*.11)*exp(-.83*abs(across-.82));
+    outgoingLight+=vec3(1.,.021,.004)*glow*lightTrail*(.17+1.83*puddle)*moisture;
+    outgoingLight+=vec3(.82,.59,.28)*beams*(.035+.26*moisture)*(.74+detail.r);
+    #include <opaque_fragment>
+   `)
+ }
+ return {road,earth,dry,mud:damp,wet,lamps,glow}
+}
+export function stoneMaterial(){
+ const m=new T.MeshStandardMaterial({map:rockTex,normalMap:rockN,normalScale:new T.Vector2(.83,.83),roughness:.91,side:T.DoubleSide})
+ m.color.multiplyScalar(2.55)
+ m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
+   vec3 stone=texture2D(map,vMapUv).rgb;
+   diffuseColor.rgb*=stone*(.56+texture2D(map,vMapUv*3.37).rgb*4.2);
+ `)}
+ return m
+}

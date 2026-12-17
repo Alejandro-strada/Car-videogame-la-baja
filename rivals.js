@@ -1,0 +1,59 @@
+import * as T from 'three'
+import {vehicle} from './car.js'
+import {strikes} from './race.mjs'
+const zero=new T.Matrix4().makeScale(0,0,0)
+export function raceView(scene){
+ const cache=[],pieces=[],box=new T.BoxGeometry(),white=new T.MeshStandardMaterial({color:0xffefce}),red=new T.MeshStandardMaterial({color:0xef3916})
+ function clear(world){
+  for(const b of cache)if(b)b.group.visible=false
+  for(const f of pieces)scene.remove(f.o)
+  pieces.length=0
+  if(world)for(const post of world.posts)if(post.broken){
+   post.broken=false
+   for(const [mesh,key,mat] of post.parts){mesh.setMatrixAt(key,mat);mesh.instanceMatrix.needsUpdate=true}
+  }
+ }
+ function hit(world,s){
+  if(Math.abs(s.r)<world.edge-2.9||Math.abs(s.v)<.1)return
+  const first=Math.max(0,Math.floor((s.d-3)/18))*2
+  for(let i=first;i<Math.min(world.posts.length,first+4);i++){
+   const post=world.posts[i]
+   if(post.broken||!strikes(s,post.d,post.r))continue
+   post.broken=true
+   for(const [mesh,key] of post.parts){mesh.setMatrixAt(key,zero);mesh.instanceMatrix.needsUpdate=true}
+   const {x,y,z,a}=post.p
+   for(let j=0;j<7;j++){
+    const o=new T.Mesh(box,j===2||j===4?red:white)
+    const size=j<3?.26:.09
+    o.scale.set(j<3?.135:.045,size,j<3?.135:.055)
+    o.position.set(x,y+.25+.11*j,z);o.castShadow=true;scene.add(o)
+    const forward=Math.sign(s.v)*Math.min(10,2+Math.abs(s.v)*.3)*(.41+Math.random()*.73)
+    const lateral=(.6+Math.random()*2.6)*Math.sign(post.r)
+    pieces.push({o,y,age:0,v:new T.Vector3(forward*Math.sin(a)+lateral*Math.cos(a),2+Math.random()*4,-forward*Math.cos(a)+lateral*Math.sin(a)),spin:5+Math.random()*12})
+   }
+  }
+ }
+ function draw(t,bots,s,dt){
+  for(const b of bots){
+   const m=cache[b.id]??(cache[b.id]=vehicle(b.id))
+   if(!m.group.parent)scene.add(m.group)
+   const delta=b.d-s.d
+   m.group.visible=delta>-8&&delta<285
+   if(!m.group.visible)continue
+   const p=t.at(b.d,b.r)
+   m.group.position.set(p.x,p.y+.016,p.z)
+   m.group.rotation.set(p.pitch,-p.a-b.yaw,0,'YXZ')
+   m.tail.emissiveIntensity=b.braking?5:1.2
+   for(const o of m.lights)o.material.opacity=o.userData.front?.41:b.braking?.75:.23
+   for(const w of m.wheels)w.tire.rotation.x-=b.v*dt/.39
+  }
+  for(let i=pieces.length-1;i>=0;i--){
+   let f=pieces[i],o=f.o
+   f.age+=dt;f.v.y-=12*dt;o.position.addScaledVector(f.v,dt)
+   if(o.position.y<f.y+.075){o.position.y=f.y+.075;f.v.y=Math.abs(f.v.y)*.28;f.v.x*=.72;f.v.z*=.72;f.spin*=.7}
+   o.rotation.x+=f.spin*dt;o.rotation.z+=f.spin*.69*dt
+   if(f.age>2.5){scene.remove(o);pieces.splice(i,1)}
+  }
+ }
+ return {clear,hit,draw}
+}

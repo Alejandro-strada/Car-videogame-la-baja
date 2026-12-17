@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baja Salvaje · Rally clásico</title>
+<style>
+@font-face{font-family:race;src:url(DATA_RACE)}
+@font-face{font-family:body;src:url(DATA_BODY)}
+@font-face{font-family:logo;src:url(DATA_LOGO)}
+*{box-sizing:border-box}body{margin:0;background:#141313;color:#fff7e5;font:16px body,sans-serif;overflow:hidden;user-select:none;--hot:#ffad23;--pad:5.5vw;--ink:#161612}
+[hidden]{display:none!important}
+#world,#cover,#shade,section,#overlay,#rain{position:fixed;inset:0;width:100%;height:100%}
+#cover{background:linear-gradient(90deg,#0a101342,transparent 56%),linear-gradient(0deg,#0b0c10ab,transparent 26%),url(DATA_COVER) center center / cover}
+#shade{background:linear-gradient(90deg,#0d1014fa,#0d1014de 26%,#0d101400 61%),linear-gradient(0deg,#100f105c,transparent 26%)}
+h1,h2,h3,p{margin:0}button{font:inherit;color:inherit;cursor:pointer;border:none;background:transparent;padding:0;transition:color .13s,background .13s,transform .13s}
+button:hover{color:var(--hot)}button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+svg{width:1.32em;height:1.32em;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,footer,.row,.between,.tools,.mark,.link,.go,.options{display:flex;align-items:center}header,footer,.between{justify-content:space-between}
+header,footer{position:absolute;left:var(--pad);right:var(--pad);z-index:4}header{top:5.3vh}footer{bottom:5vh}
+.mark{gap:11px}.mark b,.eyebrow,small,footer,.caption{font:clamp(11px,1vw,16px) body;letter-spacing:.18em;text-transform:uppercase}
+.mark b{font:italic clamp(17px,1.6vw,27px) race;letter-spacing:.06em;text-shadow:0 2px 6px #18120b80}
+.mark svg{width:clamp(47px,4vw,78px);height:auto;stroke:none;fill:var(--hot)}
+.tools{gap:10px} .tools button,.mini{background:#100f10a1;border:1px solid #fff6;display:grid;place-items:center;width:clamp(38px,3.25vw,57px);aspect-ratio:1;backdrop-filter:blur(6px)}
+.tools button:hover,.mini:hover{background:#121212de;border-color:var(--hot)}
+#home main{position:absolute;left:var(--pad);top:48%;transform:translateY(-50%);width:31vw}
+.eyebrow{display:flex;gap:12px;align-items:center;font-size:clamp(11px,1vw,19px);letter-spacing:.23em}
+.eyebrow:before{content:'';width:2.8vw;height:3px;background:var(--hot)}
+h1{font:normal min(13.6vw,23vh) logo;line-height:.71;letter-spacing:-.04em;transform:skewX(-11deg);transform-origin:left bottom;margin:4vh 0 5vh -.02em;filter:drop-shadow(2px 6px 0 #27130480);width:max-content}
+h1 span{display:block;font-size:.629em;color:var(--hot);letter-spacing:-.025em}
+.go{font:normal clamp(21px,2vw,39px) race;justify-content:space-between;gap:25px;background:var(--hot);color:var(--ink);padding:0 1em 0 .96em;min-height:clamp(52px,7.8vh,90px);text-transform:uppercase;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);width:100%;position:relative;isolation:isolate}
+.go:before{content:'';position:absolute;inset:0 4% 0 48%;transform:skew(-12deg);background:repeating-conic-gradient(#331f111c 0 25%,transparent 0 50%) 50% / 32px 32px;mask-image:linear-gradient(90deg,transparent,black);z-index:-1}
+.go:hover{transform:translateX(5px);background:#ffcb50;color:#151515}
+.go svg{stroke-width:2.8;width:1.2em}
+#home .go{width:clamp(220px,22vw,425px)}
+.options{margin-top:3.6vh;gap:clamp(15px,2vw,46px)}
+.link{gap:.56em;text-transform:uppercase;font:clamp(16px,1.34vw,24px) race;letter-spacing:.045em}.link svg{width:1.15em}
+footer{font-size:clamp(10px,.87vw,17px);letter-spacing:.17em;text-shadow:0 1px 5px black;gap:1em}
+.flag{display:inline-block;background:linear-gradient(90deg,#0a9b6b 33%,#fff9e2 33% 66%,#f14533 66%);width:2.1em;height:1.22em;margin-right:1em}
+.tag{color:var(--hot)}#config main{position:absolute;width:clamp(312px,30vw,620px);left:var(--pad);top:51%;transform:translateY(-46%)}
+h2,h3,#timer,#speed,#count{font:normal clamp(38px,4vw,80px) race;line-height:1;transform:skew(-8deg);text-transform:uppercase}
+h3{font-size:clamp(24px,2.25vw,45px)}
+#config .choose{border-top:1px solid #eee5;margin-top:3vh;padding-top:2.3vh}
+.caption{color:var(--hot);font-size:clamp(11px,.9vw,16px);margin-bottom:1vh}
+#config .row{gap:6px}#config .mini{width:clamp(34px,2.7vw,52px);aspect-ratio:1}
+p,.meta{color:#e4dfd6;line-height:1.5;font-size:clamp(13px,1.1vw,20px)}.meta{margin-top:.8vh}
+#config .go{margin-top:4vh}.info{position:absolute;right:5vw;bottom:6vh;display:flex;gap:1em;align-items:center;text-align:right;text-shadow:0 1px 4px #000}
+#outline{width:clamp(124px,13vw,230px);filter:drop-shadow(1px 2px 3px #14100e)}
+#overlay{background:#0e0e11b8;backdrop-filter:blur(9px);z-index:8;display:grid;place-items:center}
+article{width:min(540px,92vw);max-height:94vh;overflow:auto;padding:clamp(22px,4vh,50px);background:#171819f5;border-top:4px solid var(--hot);box-shadow:0 20px 70px #0007}
+article h2{font-size:clamp(34px,5vh,54px)}article .between{margin-bottom:2.6vh}article .go{margin-top:3vh;font-size:25px}article .link{margin:2.7vh auto 0;font-size:19px}article p{font-size:16px}article p.tip{margin-top:2vh;color:#ffc675}
+.line{display:flex;align-items:center;justify-content:space-between;padding:1.38vh 0;border-bottom:1px solid #fff2}
+kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px;padding:3px 7px;margin-left:4px}
+#rain,#hud{pointer-events:none}
+#hud{background:linear-gradient(#10141477,transparent 19%,transparent 78%,#0b090950);text-shadow:0 2px 6px #0009}
+#hud .left,#hud .right,#hud .center{position:absolute;top:4vh}
+#hud .left{left:3.5vw}#hud .right{right:3.5vw;text-align:right}#hud .center{left:50%;transform:translateX(-50%);text-align:center}
+#hud .caption{color:#fff;letter-spacing:.14em}
+#timer{font-size:clamp(32px,3.6vw,74px);font-variant-numeric:tabular-nums}
+#trail{width:clamp(180px,19vw,356px);height:5px;background:#17161570;margin:1.4vh 0 .8vh}#fill{background:var(--hot);height:100%}
+#map{width:clamp(140px,15vw,300px);position:absolute;left:2.7vw;bottom:4vh}
+#dial{width:clamp(174px,18vw,355px);aspect-ratio:1;position:absolute;right:2.6vw;bottom:2vh;display:flex;justify-content:center;align-items:center;flex-direction:column;gap:3%}
+#rpm{position:absolute;width:100%;inset:0}#speed,#dial small{z-index:1}#speed{font-size:clamp(60px,6.2vw,114px)}
+#gear{background:var(--hot);color:#191817;padding:.1em .5em;display:inline-block;transform:skew(-8deg);text-shadow:none;font:1.25em race;letter-spacing:0}
+#count,#notice{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%) skew(-9deg);text-align:center}
+#count{font-size:16vh;text-shadow:0 8px 15px #0009}
+#notice{font:clamp(18px,1.9vw,36px) race;top:84%;color:var(--hot);background:#100d0aa8;padding:4px 19px}
+#notice:empty,#turn:empty{display:none}#turn{position:absolute;top:17%;left:50%;transform:translateX(-50%) skew(-8deg);padding:5px 16px;background:#16191ccc;border-bottom:3px solid var(--hot);font:clamp(17px,1.55vw,29px) race;text-transform:uppercase}#pause{pointer-events:auto;margin:1vh 0 0 auto}
+@media(max-aspect-ratio:4/3){#cover{background-position:58% center}#home main{width:43vw}#shade{background:linear-gradient(90deg,#0d1014ef,#0d1014b3 35%,transparent 84%)}}
+@media(max-aspect-ratio:1/1){#cover{background-position:64% center}#home main{width:88vw;top:54%}h1{font-size:23vw}#home .eyebrow{margin-top:5vh}#home .go{margin-top:28vh}#config main{top:auto;bottom:4vh;transform:none;width:88vw}.info{display:none}#shade{background:linear-gradient(0deg,#0d1014fa,#0d1014be 42%,transparent 79%)}#hud h3{font-size:18px}#trail{width:24vw}#hud .caption,small{font-size:9px}#hud .center{top:16%}footer{letter-spacing:.04em}}
+@media(max-height:610px){header{top:3vh}footer{bottom:3vh}#config main{top:52%}#config .choose{margin-top:1.6vh;padding-top:1vh}#config h2{display:none}.go{min-height:40px}#config .go{margin-top:2vh}#home main{top:51%}h1{font-size:min(13vw,21vh)}}
+.switch{display:flex;gap:4px}.switch button{padding:.49em .35em;flex:1;border:1px solid #ffffff4d;background:#131416b8;font:clamp(16px,1.37vw,26px) race;text-transform:uppercase}
+.switch [aria-pressed=true]{background:var(--hot);color:#191919;border-color:var(--hot)}
+#difficulty{margin-top:2vh}#config main{max-height:81vh;overflow:auto;scrollbar-width:thin;padding:4px;top:52%;transform:translateY(-48%)}
+#config .choose{margin-top:2vh;padding-top:1.45vh}#config .go{margin-top:2.6vh}#config .options{margin-top:2vh}
+#model{font-size:clamp(20px,1.92vw,36px)}
+@media(max-aspect-ratio:1/1){#config main{top:auto;transform:none;bottom:2vh;max-height:65vh;background:#111b;padding:12px}}
+@media(max-height:620px){#config main{max-height:78vh;top:56%}.meta{font-size:12px}#config .choose,#difficulty{margin-top:7px}}
+</style>
+<body>
+<canvas id="world"></canvas><div id="shade" hidden></div>
+<section id="home">
+<div id="cover"></div>
+<main>
+<div class="eyebrow">Rally de clásicos</div>
+<h1>BAJA<span>SALVAJE</span></h1>
+<button class="go" id="play">Jugar <i data-icon="next"></i></button>
+<div class="options"><button class="link" id="records"><i data-icon="cup"></i>Récords</button><button class="link" id="keys"><i data-icon="keys"></i>Controles</button></div>
+</main>
+<footer><div class="row"><i class="flag"></i>Baja California, México</div><div class="row"><i data-icon="weather"></i> &nbsp; Clima dinámico</div></footer>
+</section>
+<header id="header">
+<div class="mark" id="brand"><svg viewBox="0 0 70 32"><path d="M0 30 25 2h11L11 30Zm17 0L42 2h10L33 24h9l11-13 16 19H56l-4-5-4 5Z"/></svg><b>Rally clásico</b></div>
+<button class="link" id="back" hidden><i data-icon="prev"></i> Volver</button>
+<div class="tools"><button id="mute" aria-label="Sonido"></button><button id="full" aria-label="Pantalla completa"><i data-icon="full"></i></button></div>
+</header>
+<section id="config" hidden>
+<main><div class="switch" id="modePick"><button id="versus" aria-pressed="true">Carrera · 3 bots</button><button id="solo" aria-pressed="false">Contrarreloj</button></div>
+<div id="difficulty"><div class="caption">Dificultad de los bots</div><div class="switch"><button id="lev0" aria-pressed="true">Fácil</button><button id="lev1" aria-pressed="false">Media</button><button id="lev2" aria-pressed="false">Difícil</button></div></div>
+<div class="choose"><div class="caption" id="stageLabel"></div>
+<div class="between"><h3 id="stage"></h3><div class="row"><button class="mini" aria-label="Circuito anterior" id="tprev"><i data-icon="left"></i></button><button class="mini" aria-label="Circuito siguiente" id="tnext"><i data-icon="right"></i></button></div></div>
+<div id="stageMeta" class="meta"></div></div>
+<div class="choose"><div class="caption" id="carLabel"></div>
+<div class="between"><h3 id="model"></h3><div class="row"><button class="mini" aria-label="Coche anterior" id="cprev"><i data-icon="left"></i></button><button class="mini" aria-label="Coche siguiente" id="cnext"><i data-icon="right"></i></button></div></div>
+<div id="modelMeta" class="meta"></div></div>
+<button class="go" id="start">Iniciar carrera<i data-icon="next"></i></button>
+<div class="options"><button class="link" id="showKeys"><i data-icon="keys"></i>Controles</button></div>
+</main>
+<div class="info"><div><small>Mejor tiempo</small><h3 id="best"></h3></div><canvas id="outline" width="320" height="190"></canvas></div>
+</section>
+<canvas id="rain"></canvas>
+<section id="hud" hidden><div class="left"><div class="caption"><span id="ranking">Contrarreloj</span> &nbsp; / &nbsp; <span class="tag">1 vuelta</span></div><h3 id="place"></h3><div id="trail"><div id="fill"></div></div><small id="distance"></small></div>
+<div class="center"><div id="timer"></div><small id="record"></small></div>
+<div class="right"><div class="caption" id="conditions"></div><small id="grip"></small><button class="mini" aria-label="Pausar" id="pause"><i data-icon="pause"></i></button></div>
+<canvas id="map" width="360" height="360"></canvas>
+<div id="dial"><canvas id="rpm" width="420" height="420"></canvas><div id="speed"></div><small>KM/H &nbsp;<b id="gear"></b></small></div>
+<div id="turn"></div><div id="count"></div><div id="notice"></div></section>
+<div id="overlay" hidden><article id="card" role="dialog" aria-modal="true"></article></div>
+<script>/*GAME*/</script></body></html>
