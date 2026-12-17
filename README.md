@@ -6,24 +6,33 @@
 
 [Descarga el juego](https://raw.githubusercontent.com/Alejandro-strada/Car-videogame-la-baja/main/index.html) y guarda el archivo como `index.html`. También puedes descargar el repositorio completo desde **Code → Download ZIP** y descomprimirlo.
 
-Abre `index.html` en Chrome o Safari con WebGL 2. Todo el juego está incluido en ese archivo. Cada intento es de una vuelta. Se guarda el mejor tiempo de cada combinación de coche y pista en el navegador cuando el almacenamiento local está disponible. Si cambias de navegador, perfil o ubicación del archivo, los récords pueden quedar separados.
+Abre `index.html` en Chrome o Safari con WebGL 2. Todo el juego está incluido en ese archivo. Puedes elegir 1, 3 o 5 vueltas. Se guarda el mejor tiempo de cada combinación de coche y pista en el navegador cuando el almacenamiento local está disponible. Si cambias de navegador, perfil o ubicación del archivo, los récords pueden quedar separados.
 
 ## Modos de juego
 
-En Carrera normal compites contra tres rivales. Elige Fácil, Media o Difícil antes de arrancar. Los bots varían la velocidad y la aceleración según las curvas y el clima. Se apartan para adelantar, aunque no se simulan choques físicos entre coches. En Contrarreloj corres a solas. Los dos modos comparten tu récord por coche y circuito.
+En Carrera normal compites contra tres o siete rivales. Elige Fácil, Media, Difícil o Experto. Los bots varían la velocidad y la aceleración según las curvas y el clima. Intentan adelantar y bloquear. El contacto con el jugador afecta el control, la velocidad y el daño. En Contrarreloj corres a solas. Los dos modos comparten tu récord por coche y circuito.
 
-El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidense. Los demás modelos y los tres trazados son ficticios. Los postes blancos con punta roja se rompen al golpearlos y reaparecen al reiniciar la carrera.
+El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidense. Los demás modelos y los seis trazados son ficticios. Los postes blancos con punta roja se rompen al golpearlos y reaparecen al reiniciar la carrera.
 
 El mapa muestra el relieve del circuito y la posición de los pilotos. En carrera puedes ver el nombre de cada rival sobre su coche. Al terminar, la cámara presenta el coche ganador junto a tus resultados.
+
+## Temporada 2.5
+
+El campeonato recorre Los Cardones, Costa Brava, Sierra Roja, Alpes Blancos, Monte Sakura y Ruta Nocturna. Arranca en Los Cardones. Suma puntos por posición durante seis etapas en una sesión. Volver a selección deja el campeonato. La clasificación de cada etapa simula el trayecto restante de los rivales tras tu llegada.
+
+El garaje conserva localmente créditos, experiencia, compras y opciones de cada coche. Hay cuatro clásicos iniciales y dos variantes desbloqueables. Puedes cambiar los acabados, instalar un alerón y mejorar motor, suspensión, frenos y neumáticos. El botón HD ajusta sombras, resolución y distancia de dibujo.
 
 ## Manejo
 
 - Usa W o ↑ para acelerar y S o ↓ para frenar y dar reversa.
 - Gira con A y D o con ← y →. Prueba toques cortos en las curvas abiertas.
 - Para derrapar, gira y toca Espacio. Suelta el freno de mano y corrige en dirección contraria.
-- C cambia entre cámara trasera, cofre y cámara alta. R te devuelve al centro y suma 3 segundos.
+- C alterna entre vista trasera, cofre, cámara alta y piloto. Mantén B para mirar atrás. R te devuelve al centro y suma 3 segundos.
 - Esc pausa la carrera. M activa o apaga el sonido.
 - En la selección, ↑ y ↓ cambian el circuito. ← y → cambian el coche. Enter inicia la carrera.
+
+- En Controles puedes alternar entre flechas táctiles, volante virtual y teclado. Se recomienda orientación horizontal.
+- Con mando estándar usa el stick izquierdo, RT/R2 y LT/L2. A o cruz derrapa, Y o triángulo cambia la vista y Start pausa.
 
 ## Proyecto editable
 
@@ -45,8 +54,10 @@ La compilación regenera `index.html`. Edita los archivos fuente para conservar 
 - render.js gestiona las cámaras, la iluminación y la lluvia en Three.js.
 - spray.js dibuja el polvo y las salpicaduras de los cuatro coches.
 - game.js contiene los controles, audio, cronómetro y récords.
-- test.mjs simula doce vueltas y prueba el contravolante.
+- test.mjs simula 36 vueltas y prueba el contravolante.
 - race.mjs controla las posiciones y los rivales. rivals.js anima los coches y los postes. race-test.mjs prueba la carrera y los impactos.
+- inputs.mjs gestiona controles táctiles y mandos. garage.mjs gestiona el progreso.
+- balance.mjs compara conducción a fondo y con frenadas. progress-test.mjs comprueba vueltas, progresión e inputs.
 - build.mjs integra las fuentes, la portada y los módulos en un solo HTML.
 
 La simulación es arcade y limita el recorrido a la pista y sus márgenes. La portada se generó con la herramienta integrada de generación de imágenes de OpenAI. El texto usado está en portada.txt. Los avisos de licencia de Three.js y las tipografías se incluyen en el HTML compilado.

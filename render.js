@@ -6,7 +6,7 @@ import {skyDome} from './materials.js'
 import {tireSpray} from './spray.js'
 import {vehicle} from './car.js'
 import {rng,TAU,mix,wrap,clamp} from './sim.mjs'
-export function createView(canvas,rain){
+export function createView(canvas,rain,quality=2){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,1800)
  const cube=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -72,11 +72,20 @@ export function createView(canvas,rain){
  function clear(){last=null;mark=used=0;marks.setDrawRange(0,0);positions.array.fill(0);positions.needsUpdate=true;spray.clear();follow=undefined;bank=0}
  function resize(){
   let w=innerWidth,h=innerHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2560000/(w*h))))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,[.85,1.1,1.65,2][quality],Math.sqrt([750000,1450000,2560000,4200000][quality]/(w*h))))
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
   rain.width=w;rain.height=h
  }
- resize();window.addEventListener('resize',resize)
+ function setQuality(value){
+  quality=value
+  const pixels=[512,1024,2048,3072][value]
+  if(sun.shadow.mapSize.x!==pixels){
+   sun.shadow.map?.dispose();sun.shadow.map=null
+   sun.shadow.mapSize.set(pixels,pixels)
+  }
+  reflectionKey='';resize()
+ }
+ setQuality(quality);window.addEventListener('resize',resize)
  const g=rain.getContext('2d'),blue=new T.Color(0xc0cfda),gold=new T.Color(0xeab379),day=new T.Color(0xe6bd9b)
  // Stable streaks move continuously between frames, even on slower displays.
  const random=rng(1972)
@@ -97,7 +106,7 @@ export function createView(canvas,rain){
   car.paint.roughness=.23+s.damage*.36
   car.tail.emissiveIntensity=brake?6.6:1.32+wet*.73
   car.paint.clearcoatRoughness=.086-.037*wet
-  car.glass.opacity=.725+.07*wet
+  car.glass.opacity=!show&&view===3 ? .085:.725+.07*wet
   for(const light of car.lights){
    light.material.opacity=light.userData.front?.83:brake?.82:.32+wet*.15
   }
@@ -135,8 +144,8 @@ export function createView(canvas,rain){
    bank=mix(bank,-.019*s.rot,1-Math.exp(-dt*5))
    camera.rotateZ(bank)
    if(view===3){
-    camera.position.copy(car.group.position).addScaledVector(side,-.36).addScaledVector(forward,.27)
-    camera.position.y+=1.16
+    camera.position.copy(car.group.position).addScaledVector(side,-.36).addScaledVector(forward,.26)
+    camera.position.y+=1.196
     camera.lookAt(focus.copy(camera.position).addScaledVector(forward,18).add(new T.Vector3(0,p.pitch*18,0)))
     camera.fov=84
    }
@@ -161,15 +170,15 @@ export function createView(canvas,rain){
   scene.environmentIntensity=1.45-.82*wet-.63*dust
   world.wet.value=t.id===3?.04:wet
   world.lamps.value.set(p.x,p.z,-Math.sin(a),Math.cos(a));world.glow.value=brake?1.47:.52
-  for(const m of world.group.children)if(m.userData.range)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+m.userData.range
+  for(const m of world.group.children)if(m.userData.range)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+m.userData.range*[.53,.76,1,1.24][quality]
   ambient.color.set(0xfff4ec).lerp(blue,wet)
   uniforms.wet.value=wet;uniforms.dust.value=dust
   scene.fog.color.copy(day).lerp(sunsetFog,dusk*.66).lerp(blue,wet).lerp(gold,dust)
   scene.fog.density=.00117+wet*.0045+dust*.013
-  sun.intensity*=1-night*.94;ambient.intensity*=1-night*.53
-  scene.environmentIntensity*=1-night*.78
+  sun.intensity*=1-night*.865;ambient.intensity*=1-night*.53
+  scene.environmentIntensity*=1-night*.65
   scene.fog.color.lerp(nightColor,night)
-  beams.intensity=night*670+wet*93
+  beams.intensity=night*1750+wet*93
   beams.position.copy(car.group.position).addScaledVector(forward,2.3);beams.position.y+=.83
   beams.target.position.copy(car.group.position).addScaledVector(forward,29);beams.target.position.y+=p.pitch*29-.8
   world.road.color.copy(world.dry).lerp(world.mud,t.id===3?0:wet);world.road.roughness=.93-.73*wet
@@ -191,15 +200,8 @@ export function createView(canvas,rain){
   if(!podium)nav.draw(t,s,bots,show,clock)
   renderer.render(scene,camera)
   g.clearRect(0,0,rain.width,rain.height)
-  if(!show&&view===3){
-   const w=rain.width,h=rain.height
-   g.strokeStyle='#171718';g.lineWidth=h*.042
-   g.beginPath();g.arc(w*.5,h*1.19,h*.35,Math.PI,TAU);g.stroke()
-   g.save();g.translate(w*.5,h*1.19);g.rotate(s.steer*.83)
-   g.strokeStyle='#ffb733';g.lineWidth=h*.019;g.beginPath();g.moveTo(0,-h*.37);g.lineTo(0,-h*.33);g.stroke();g.restore()
-  }
   if(!show)names(g,camera,t,s,bots)
-  if(!show&&s.damage>.05){
+  if(!show&&view===3&&s.damage>.05){
    g.strokeStyle='rgba(255,250,235,.49)';g.lineWidth=1
    for(let j=0;j<Math.ceil(s.damage*11);j++){
     const x=rain.width*(.87+.08*Math.sin(j*17)),y=rain.height*.09
@@ -210,7 +212,7 @@ export function createView(canvas,rain){
   }
   if(wet>.02&&!show){
    const w=rain.width,h=rain.height
-   const count=Math.min(drops.length,Math.ceil(w*h*.00058))
+   const count=Math.min(drops.length,Math.ceil(w*h*[.00021,.00035,.00058,.0007][quality]))
    g.strokeStyle='rgba(222,238,255,'+(.49*wet)+')';g.lineWidth=1.25;g.beginPath()
    for(let j=0;j<count;j++){
     const drop=drops[j],z=drop.depth
@@ -230,5 +232,5 @@ export function createView(canvas,rain){
    }
   }
  }
- return {customize:g=>car.customize(g),select,frame,clear,newRace(){clear();rivals.clear(world)},hit(s){rivals.hit(world,s)}}
+ return {setQuality,customize:g=>car.customize(g),select,frame,clear,newRace(){clear();rivals.clear(world)},hit(s){rivals.hit(world,s)}}
 }

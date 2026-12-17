@@ -24,6 +24,10 @@ export function route(id){
  const list=Array.from({length:n},(_,i)=>{
    let p=curve.getPointAt(i/n),v=curve.getTangentAt(i/n),a=i/n*TAU
    p.y=([4,3,14,19,9,4][id]*Math.sin(a*2)+[1.8,2.4,4,5,3,1][id]*Math.sin(a*5)+1.2*Math.sin(9*a))
+   // Place shallow crests on the unpaved stages. The rendered road, wheels
+   // and takeoff logic all use the same distance along the lap.
+   const x=(i*ds)%610-148
+   if(id!==5&&i*ds<L-25&&Math.abs(x)<19)p.y+=.65*(1+Math.cos(x*Math.PI/19))
    return {x:p.x,y:p.y,z:p.z,a:Math.atan2(v.x,-v.z)}
  })
  function at(d,r=0){
@@ -39,7 +43,7 @@ export function forecast(t,d){
 }
 export const initial=()=>({damage:0,gear:1,shift:0,air:0,lift:0,hit:0,d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
 export function reset(s){
- Object.assign(s,{r:0,v:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+3})
+ Object.assign(s,{r:0,v:0,gear:1,shift:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+3})
 }
 // Velocities are resolved along the local tangent and across the track.
 // The body rotates faster than the velocity vector when the rear tires slide.
@@ -58,7 +62,7 @@ export function step(s,t,c,input,h){
   if(gear!==s.gear)s.shift=.19
  }
  const jump=(s.d%t.L)%610
- if(jump>=148&&jump<148+speed*h&&speed>21&&!s.air)s.lift=speed*.083*(c.damping??1)
+ if(t.id!==5&&jump>=148&&jump<148+speed*h&&s.d%t.L<t.L-45&&speed>26&&!s.air)s.lift=speed*.061*(c.damping??1)
  s.lift-=9.81*h;s.air=Math.max(0,s.air+s.lift*h)
  if(!s.air)s.lift=0
  let drive=gas?c.acc*(1-(speed/c.max)**1.65):0

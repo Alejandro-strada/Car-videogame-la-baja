@@ -168,7 +168,7 @@ export function vehicle(model){
  }
  box(0,1.188,topA+.056,.259,.062,.04,dark,.016)
  box(0,.969,front+.178,1.37,.089,.29,dark,.04)
- ring(-.36,1.03,front+.358,.144,.016,dark).rotation.x=-.28
+ ring(-.36,.98,front+.358,.127,.016,dark).rotation.x=-.28
  for(let i=0;i<2;i++)curve([[-.59+.69*i,.949,front-.01],[-.416+.67*i,.99,front+.028],[.031+.68*i,.98,front+.043]],.009,dark)
  if(mustang){
   // Ram-air inlet, black hood panel and retaining pins.

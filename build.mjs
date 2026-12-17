@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import {build} from 'esbuild'
 const read=p=>fs.readFileSync(p,'utf8'),url=(p,m='font/woff2')=>'data:'+m+';base64,'+fs.readFileSync(p).toString('base64')
-let html=read('plantilla.html').replace('DATA_COVER',url('cover.webp','image/webp'))
+let html=read('plantilla.html').replaceAll('DATA_LOGO_ICON',url('escudo.svg','image/svg+xml')).replace('DATA_COVER',url('cover.webp','image/webp'))
 let licenses=read('node_modules/three/LICENSE')
 for(let [name,face,w] of [['RACE','barlow-condensed',800],['BODY','barlow',700],['LOGO','teko',700]]){
  const base='node_modules/@fontsource/'+face

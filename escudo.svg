@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110" role="img" aria-label="Baja Salvaje">
+ <path fill="#111820" stroke="#ffb225" stroke-width="4" d="M60 4 111 18v42Q104 91 60 106 16 91 9 60V18Z"/>
+ <circle cx="65" cy="42" r="22" fill="#f5772c"/>
+ <path fill="#111820" d="M12 53 42 20 63 44 80 30 108 54V66H12Z"/>
+ <path fill="#fff2ce" d="M17 52 42 24 60 45 42 34 39 41 35 39ZM66 48 80 34 98 51 80 42Z"/>
+ <path fill="#ffb225" d="m14 64 9-10 17-2 11-10h23l13 11 15 2 5 9-6 4H18Z"/>
+ <path fill="#111820" d="m47 53 7-8h8v8Zm19 0v-8h6l9 8Z"/>
+ <g stroke="#ffb225" stroke-width="4" fill="#10161d"><circle cx="35" cy="65" r="9"/><circle cx="87" cy="65" r="9"/></g>
+ <path fill="none" stroke="#fff2ce" stroke-width="3" d="M35 79Q60 101 85 79M48 83l-2 4m14-1v5m12-8 2 4"/>
+ <path fill="#ffb225" d="m57 83 19-11-14 14Z"/>
+</svg>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baja Salvaje · Rally clásico</title>
+<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baja Salvaje · Rally internacional</title><link rel="icon" href="DATA_LOGO_ICON">
 <style>
 @font-face{font-family:race;src:url(DATA_RACE)}
 @font-face{font-family:body;src:url(DATA_BODY)}
@@ -114,13 +114,43 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 .touch #map{bottom:135px;width:94px}.touch #notice{top:65%;font-size:15px}
 @media(max-width:760px){.touch #dial{bottom:109px}.touch #map{bottom:140px}#turn{top:26%;font-size:14px}#hud .left,#hud .right{max-width:45vw}}
 @media(max-height:480px){.touch #map{width:80px;bottom:100px}#hud h3{font-size:18px}#timer{font-size:24px}#hud small,#hud .caption{font-size:9px}#turn{top:24%}#config main{top:54%;max-height:75vh}}
+#brand img{height:clamp(48px,8vh,100px);filter:drop-shadow(0 3px 10px #0008)}
+#brand b{font:italic 19px race;letter-spacing:.09em}
+#quality{font:18px race;color:#ffc04c}
+#home.live #cover{background:linear-gradient(90deg,#101216ed,transparent 70%)}
+#home main{animation:arrival .5s ease-out}
+#home:not(.live) #cover{animation:coverMove 23s ease-in-out infinite alternate}
+@keyframes coverMove{to{transform:scale(1.05)}}
+#card .qualityPick{margin-top:7px}
+#card .qualityPick[aria-pressed=true]{background:#ffb323;color:#171717}
+#card .qualityPick[aria-pressed=true] b{color:inherit}
+#config main{overscroll-behavior:contain}
+@media(min-aspect-ratio:1/1) and (max-height:850px){
+ #config main{max-height:82vh;top:54%}#config .choose,#difficulty,#laps{margin-top:8px;padding-top:5px}
+ #config .go{margin-top:10px;min-height:42px}#config .options{margin-top:9px}
+ #garage,#tour{margin-top:7px;font-size:15px}
+ #config .switch button{padding:.36em .3em}
+}
+@media(max-aspect-ratio:1/1){#home.live #cover{background:linear-gradient(0deg,#0a1014ee,transparent 74%)}#home.live h1{font-size:16vw;margin-top:2vh}#home.live main{top:68%}#home.live .go{margin-top:3vh}#home.live .eyebrow{display:none}#brand b{display:none}}
+@media(prefers-reduced-motion:reduce){#home main,#home:not(.live) #cover{animation:none}}
+@media(max-aspect-ratio:1/1){
+ #config main{max-height:61vh;padding:9px}
+ #config .switch button{padding:.29em .22em;font-size:14px}
+ #config .choose{margin-top:6px;padding-top:5px}
+ #config .mini{width:31px}
+ #config .meta{font-size:12px}
+ #difficulty,#laps,#config .options,#config .go{margin-top:8px}
+ #config .go{min-height:41px}
+ #garage,#tour{display:inline-flex;margin:8px 8px 2px;font-size:14px}
+ .results .winner{background:#151617ad;padding:5px 10px}
+}
 </style>
 <body>
 <canvas id="world"></canvas><div id="shade" hidden></div>
 <section id="home">
 <div id="cover"></div>
 <main>
-<div class="eyebrow">Rally de clásicos</div>
+<div class="eyebrow">Rally de clásicos · 2.5</div>
 <h1>BAJA<span>SALVAJE</span></h1>
 <button class="go" id="play">Jugar <i data-icon="next"></i></button>
 <div class="options"><button class="link" id="records"><i data-icon="cup"></i>Récords</button><button class="link" id="keys"><i data-icon="keys"></i>Controles</button></div>
@@ -128,9 +158,9 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 <footer><div class="row"><i class="flag"></i>Baja California, México</div><div class="row"><i data-icon="weather"></i> &nbsp; Clima dinámico</div></footer>
 </section>
 <header id="header">
-<div class="mark" id="brand"><svg viewBox="0 0 70 32"><path d="M0 30 25 2h11L11 30Zm17 0L42 2h10L33 24h9l11-13 16 19H56l-4-5-4 5Z"/></svg><b>Rally clásico</b></div>
+<div class="mark" id="brand"><img src="DATA_LOGO_ICON" alt="Baja Salvaje"><b>RALLY MUNDIAL</b></div>
 <button class="link" id="back" hidden><i data-icon="prev"></i> Volver</button>
-<div class="tools"><button id="mute" aria-label="Sonido"></button><button id="full" aria-label="Pantalla completa"><i data-icon="full"></i></button></div>
+<div class="tools"><button id="quality" aria-label="Ajustes gráficos">HD</button><button id="mute" aria-label="Sonido"></button><button id="full" aria-label="Pantalla completa"><i data-icon="full"></i></button></div>
 </header>
 <section id="config" hidden>
 <main><div class="switch" id="modePick"><button id="versus" aria-pressed="true">Carrera normal</button><button id="solo" aria-pressed="false">Contrarreloj</button></div>

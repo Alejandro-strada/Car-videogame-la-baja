@@ -35,7 +35,10 @@ export function raceView(scene){
  }
  function draw(t,bots,s,dt,spray,wet){
   for(const b of bots){
-   const m=cache[b.i>=8?8+b.i*4+b.id:b.i]??(cache[b.i>=8?8+b.i*4+b.id:b.i]=vehicle(b.id))
+   // Each base model may appear twice in a full grid.
+   const slot=b.i>=8?16+(b.i-8)*6+b.id:b.i<3?b.id:6+b.id
+   const m=cache[slot]??(cache[slot]=vehicle(b.id))
+   if(b.i>=8)m.customize(b.setup)
    if(!m.group.parent)scene.add(m.group)
    const delta=b.d-s.d
    m.group.visible=delta>-140&&delta<285
