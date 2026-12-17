@@ -72,6 +72,23 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 #model{font-size:clamp(20px,1.92vw,36px)}
 @media(max-aspect-ratio:1/1){#config main{top:auto;transform:none;bottom:2vh;max-height:65vh;background:#111b;padding:12px}}
 @media(max-height:620px){#config main{max-height:78vh;top:56%}.meta{font-size:12px}#config .choose,#difficulty{margin-top:7px}}
+#map{width:clamp(160px,18vw,345px);aspect-ratio:1.27;border-radius:47% / 50%;border:2px solid #fff9;box-shadow:0 6px 18px #140c0880}
+#outline{width:clamp(158px,16vw,300px);border:1px solid #ffebc055;border-radius:5px}
+#overlay.results{display:flex;align-items:center;justify-content:flex-start;background:linear-gradient(90deg,#090d12f7,#0c1016d1 26%,transparent 57%),linear-gradient(0deg,#11080050,transparent 32%);backdrop-filter:none}
+.results article{background:transparent;border:0;box-shadow:none;margin-left:4.5vw;width:34vw;min-width:340px;padding:12px 16px;animation:arrival .6s ease-out}
+.results .between h2{font-size:clamp(42px,5.3vw,102px);color:var(--hot)}
+.results .between{margin-bottom:1.6vh}.results .line{padding:.9vh 0}
+.results .tip{margin:1vh 0}.results h2{font-size:clamp(28px,4.4vh,54px)}
+.results .winner{position:fixed;right:6vw;bottom:7vh;font:italic clamp(24px,3.3vw,70px) race;text-transform:uppercase;text-align:right;text-shadow:0 3px 8px #130a00}
+.winner small{display:block;color:#fff;font-size:.36em;letter-spacing:.23em}
+.winner strong{color:var(--hot)}
+.results .go{margin-top:2vh}.results .link{margin-top:2vh}
+@keyframes arrival{from{opacity:0;translate:-35px 0}}
+@media(max-aspect-ratio:1/1){
+#overlay.results{align-items:flex-end;background:linear-gradient(0deg,#090c10 30%,#090c10db 48%,transparent 71%)}
+.results article{width:94vw;min-width:0;max-height:56vh;margin:auto auto 1vh}
+.results .winner{top:3vh;bottom:auto}.results .line{padding:4px 0}
+}
 </style>
 <body>
 <canvas id="world"></canvas><div id="shade" hidden></div>
@@ -91,8 +108,8 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 <div class="tools"><button id="mute" aria-label="Sonido"></button><button id="full" aria-label="Pantalla completa"><i data-icon="full"></i></button></div>
 </header>
 <section id="config" hidden>
-<main><div class="switch" id="modePick"><button id="versus" aria-pressed="true">Carrera · 3 bots</button><button id="solo" aria-pressed="false">Contrarreloj</button></div>
-<div id="difficulty"><div class="caption">Dificultad de los bots</div><div class="switch"><button id="lev0" aria-pressed="true">Fácil</button><button id="lev1" aria-pressed="false">Media</button><button id="lev2" aria-pressed="false">Difícil</button></div></div>
+<main><div class="switch" id="modePick"><button id="versus" aria-pressed="true">Carrera normal</button><button id="solo" aria-pressed="false">Contrarreloj</button></div>
+<div id="difficulty"><div class="caption">Dificultad</div><div class="switch"><button id="lev0" aria-pressed="true">Fácil</button><button id="lev1" aria-pressed="false">Media</button><button id="lev2" aria-pressed="false">Difícil</button></div></div>
 <div class="choose"><div class="caption" id="stageLabel"></div>
 <div class="between"><h3 id="stage"></h3><div class="row"><button class="mini" aria-label="Circuito anterior" id="tprev"><i data-icon="left"></i></button><button class="mini" aria-label="Circuito siguiente" id="tnext"><i data-icon="right"></i></button></div></div>
 <div id="stageMeta" class="meta"></div></div>
@@ -108,7 +125,7 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 <section id="hud" hidden><div class="left"><div class="caption"><span id="ranking">Contrarreloj</span> &nbsp; / &nbsp; <span class="tag">1 vuelta</span></div><h3 id="place"></h3><div id="trail"><div id="fill"></div></div><small id="distance"></small></div>
 <div class="center"><div id="timer"></div><small id="record"></small></div>
 <div class="right"><div class="caption" id="conditions"></div><small id="grip"></small><button class="mini" aria-label="Pausar" id="pause"><i data-icon="pause"></i></button></div>
-<canvas id="map" width="360" height="360"></canvas>
+<canvas id="map" width="416" height="328"></canvas>
 <div id="dial"><canvas id="rpm" width="420" height="420"></canvas><div id="speed"></div><small>KM/H &nbsp;<b id="gear"></b></small></div>
 <div id="turn"></div><div id="count"></div><div id="notice"></div></section>
 <div id="overlay" hidden><article id="card" role="dialog" aria-modal="true"></article></div>

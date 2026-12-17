@@ -64,7 +64,7 @@ function raceMenu(race,level=difficulty){
  levels.forEach((_,i)=>on('lev'+i,()=>raceMenu(true,i)))
  function refresh(){
  for(const [id,v] of Object.entries({stageLabel:'Circuito   /   0'+(ti+1)+' de 03',stage:t.name,stageMeta:t.zone+'  ·  '+km(t.L),carLabel:'Coche   /   0'+((ci+1)%4+1)+' de 04',model:cars[ci].name+' ’'+cars[ci].year%100,modelMeta:cars[ci].country+'  ·  '+cars[ci].motor+'  ·  '+cars[ci].desc,best:format(best())}))txt(id,v)
- map(true)
+
  try{
   if(!view)view=createView($('world'),$('rain'))
   view.select(t,ci)
@@ -84,6 +84,7 @@ function modal(type,title,html){
  on('x',()=>type==='end'?config():close());sound()
 }
 function close(){
+ if(dialog==='end'){view.select(t,ci);$('overlay').classList.remove('results')}
  dialog='';$('overlay').hidden=true;keys={};prev=performance.now();sound()
 }
 function controls(){
@@ -100,11 +101,17 @@ function pause(){
 }
 function updateQuiet(){if(dialog==='pause')txt('quiet',enabled?'Silenciar':'Activar sonido')}
 function toggleSound(){enabled=!enabled;if(enabled&&mode==='run')motor();sound();updateQuiet()}
+let podiumTime=0
 function finish(){
  let time=s.time+s.penalty,faster=best()==null||best()>time,saved=true
  if(faster){scores[ti+'-'+ci]=time;try{localStorage.setItem('baja-salvaje-1',JSON.stringify(scores))}catch{saved=false}}
  const position=rank(s,bots)
- modal('end',versus?(position===1?'¡Victoria!':'Puesto '+position+' de 4'):'¡Meta!',(versus?'<p>Carrera · '+levels[difficulty]+' · 3 rivales</p>':'')+'<div class="caption">'+t.name+' · '+cars[ci].name+'</div><h2>'+format(time)+'</h2><p class="tip">'+(faster?'Nuevo récord personal':'Mejor tiempo · '+format(best()))+'</p>'+(!saved?'<p>Récord disponible solo en esta sesión.</p>':'')+'<div class="line">Penalización <b>+'+s.penalty+' s</b></div><div class="line">Velocidad máxima <b>'+Math.round(s.peak*3.6)+' km/h</b></div><div class="line">En derrape <b>'+Math.floor(s.drift)+' m</b></div><button class="go" id="again">Repetir'+icon('next')+'</button><button class="link" id="choose">Cambiar coche o circuito</button>')
+ const first=position===1?null:bots.filter(b=>b.done).sort((a,b)=>a.time-b.time)[0]
+ const winner=first?.id??ci
+ podiumTime=0;view.newRace();view.select(t,winner)
+ $('hud').hidden=true;$('rain').hidden=true;$('overlay').classList.add('results')
+ const podium='<div class="winner"><small>'+(first?'Ganó '+first.name:versus?'Tu coche ganó':'Tu coche')+'</small>'+cars[winner].name+' <strong>’'+cars[winner].year%100+'</strong></div>'
+ modal('end',versus?(position===1?'¡Victoria!':'Puesto '+position+' de 4'):'¡Meta!',podium+(versus?'<p>Carrera normal · '+levels[difficulty]+' · '+bots.map(b=>b.name).join(', ')+'</p>':'')+'<div class="caption">'+t.name+' · '+cars[ci].name+'</div><h2>'+format(time)+'</h2><p class="tip">'+(faster?'Nuevo récord personal':'Mejor tiempo · '+format(best()))+'</p>'+(!saved?'<p>Récord disponible solo en esta sesión.</p>':'')+'<div class="line">Penalización <b>+'+s.penalty+' s</b></div><div class="line">Velocidad máxima <b>'+Math.round(s.peak*3.6)+' km/h</b></div><div class="line">En derrape <b>'+Math.floor(s.drift)+' m</b></div><button class="go" id="again">Repetir'+icon('next')+'</button><button class="link" id="choose">Cambiar coche o circuito</button>')
  on('again',start);on('choose',config)
 }
 on('play',config);on('start',start);on('back',()=>page('home'));on('keys',controls);on('showKeys',controls);on('records',records);on('pause',pause);on('mute',toggleSound)
@@ -142,38 +149,6 @@ window.addEventListener('keyup',e=>{delete keys[e.code]})
 window.addEventListener('blur',()=>{keys={};pause()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 
-function map(menu=false){
- const ctx=$(menu?'outline':'map').getContext('2d'),cx=menu?160:180,cy=menu?95:180
- ctx.clearRect(0,0,cx*2,cy*2);ctx.save()
- if(!menu){
-  ctx.beginPath();ctx.arc(cx,cy,162,0,TAU);ctx.fillStyle='#0c1519ac';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff8';ctx.stroke();ctx.clip()
- }
- let p=t.at(s.d,s.r),scale=1.37
- if(menu){
-  let X=t.list.map(p=>p.x),Z=t.list.map(p=>p.z)
-  let a=Math.min(...X),b=Math.max(...X),c=Math.min(...Z),d=Math.max(...Z)
-  p={x:(a+b)/2,z:(c+d)/2};scale=Math.min(284/(b-a),151/(d-c))
- }
- ctx.translate(cx,cy);if(!menu)ctx.rotate(-p.a-s.yaw+s.slip)
- ctx.lineJoin=ctx.lineCap='round'
- function path(a,b,color,w){
-  ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath()
-  for(let d=a;d<b;d+=3){let q=t.at(d);ctx.lineTo((q.x-p.x)*scale,(q.z-p.z)*scale)}
-  ctx.stroke()
- }
- let lo=menu?0:s.d-215,hi=menu?t.L+4:s.d+215
- path(lo,hi,'#101210',menu?13:21);path(lo,hi,'#fff3dd',menu?7:13)
- if(!menu)path(s.d,hi,'#ffac21',9)
- let q=t.at(0);ctx.beginPath();ctx.arc((q.x-p.x)*scale,(q.z-p.z)*scale,10,0,TAU);ctx.fillStyle='#ff8717';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke()
- if(!menu){
-  for(const b of bots){
-   const pos=t.at(b.d,b.r);ctx.beginPath();ctx.arc((pos.x-p.x)*scale,(pos.z-p.z)*scale,8,0,TAU);ctx.fillStyle='#ff5633';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke()
-  }
-  ctx.rotate(p.a+s.yaw);ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(15,14);ctx.lineTo(0,9);ctx.lineTo(-15,14);ctx.closePath()
-  ctx.fillStyle='#ffbf28';ctx.strokeStyle='#141719';ctx.lineWidth=6;ctx.stroke();ctx.fill()
- }
- ctx.restore()
-}
 function dial(rev){
  let g=$('rpm').getContext('2d');g.clearRect(0,0,420,420)
  let b=g.createRadialGradient(210,210,23,210,210,194);b.addColorStop(0,'#12171a55');b.addColorStop(1,'#101518bc')
@@ -209,11 +184,14 @@ function hud(weather,input,dt){
   }
  }
  txt('turn',warning)
- map();dial(rpm);engine(rpm,weather.wet,input.gas)
+ dial(rpm);engine(rpm,weather.wet,input.gas)
 }
 function loop(now){
  requestAnimationFrame(loop)
  let dt=Math.min(.12,Math.max(0,(now-prev)*.001));prev=now
+ if(dialog==='end'){
+  podiumTime+=dt;view.frame(initial(),{wet:0,dust:.09},0,true,false,dt,[],podiumTime);return
+ }
  if(dialog||mode==='home'||!view)return
  if(mode==='config'){view.frame(s,{wet:0,dust:0},0,true,false,dt);return}
  let input={gas:+!!(keys.KeyW||keys.ArrowUp),brake:+!!(keys.KeyS||keys.ArrowDown),turn:Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),hand:!!keys.Space}

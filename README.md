@@ -8,9 +8,11 @@ Abre `index.html` en Chrome o Safari con WebGL 2. Todo el juego está incluido e
 
 ## Modos de juego
 
-En Carrera compites contra tres rivales. Elige Fácil, Media o Difícil antes de arrancar. Los bots varían la velocidad y la aceleración según las curvas y el clima. Se apartan para adelantar, aunque no se simulan choques físicos entre coches. En Contrarreloj corres a solas. Los dos modos comparten tu récord por coche y circuito.
+En Carrera normal compites contra tres rivales. Elige Fácil, Media o Difícil antes de arrancar. Los bots varían la velocidad y la aceleración según las curvas y el clima. Se apartan para adelantar, aunque no se simulan choques físicos entre coches. En Contrarreloj corres a solas. Los dos modos comparten tu récord por coche y circuito.
 
 El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidense. Los demás modelos y los tres trazados son ficticios. Los postes blancos con punta roja se rompen al golpearlos y reaparecen al reiniciar la carrera.
+
+El mapa muestra el relieve del circuito y la posición de los pilotos. En carrera puedes ver el nombre de cada rival sobre su coche. Al terminar, la cámara presenta el coche ganador junto a tus resultados.
 
 ## Manejo
 
@@ -37,6 +39,7 @@ La compilación regenera `index.html`. Edita los archivos fuente para conservar 
 - sim.mjs define curvas, clima por distancia, agarre, dirección y derrape.
 - car.js contiene las carrocerías, llantas y accesorios.
 - world.js crea el paisaje, las señales y la terracería.
+- navigation.js dibuja el mapa 3D y los nombres de los pilotos.
 - render.js gestiona cámaras, iluminación y partículas en Three.js.
 - game.js contiene los controles, audio, cronómetro y récords.
 - test.mjs simula doce vueltas y prueba el contravolante.

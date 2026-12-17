@@ -15,7 +15,7 @@ export function vehicle(model){
  group.add(body)
  const mat=(color,metalness=.12,roughness=.45)=>new T.MeshStandardMaterial({color,metalness,roughness})
  const R=rng(id+3),pi=Math.PI,{sin,cos}=Math,lights=[]
- const paint=new T.MeshPhysicalMaterial({color:mustang?0x73744a:[0x767940,0xc92113,0xe78112][id],metalness:.51,roughness:.226,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
+ const paint=new T.MeshPhysicalMaterial({color:mustang?0x73744a:[0x788346,0xc31308,0xe78112][id],metalness:.62,roughness:.194,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
  const dark=mat(0x111315,.33,.32),steel=mat(0x908e88,.83,.27),chrome=mat(0xeeeeea,.937,.14),rubber=mat(0x171619,.02,.89),black=mat(0x060606,0,.81),ivory=mat(0xffedd4)
  const glass=new T.MeshPhysicalMaterial({color:0x102128,metalness:.36,roughness:.091,clearcoat:1,clearcoatRoughness:.07,transparent:true,opacity:.803,side:T.DoubleSide,depthWrite:false})
  const accent=it?ivory:dark;dark.side=black.side=ivory.side=T.DoubleSide
@@ -26,7 +26,7 @@ export function vehicle(model){
   for(let i=0;i<256;i+=7){g.fillStyle='#4d24143f';g.fillRect(i,0,2,256);g.fillStyle='#ffffff33';g.fillRect(0,i,256,1)}
  })
  function lamp(c,e,p){return new T.MeshStandardMaterial({color:c,emissive:e,emissiveMap:lens,emissiveIntensity:p,roughness:.16,metalness:.23})}
- const tail=lamp(0x950600,0xff1304,1.1),amber=lamp(0xd75103,0xef5802,.7),head=lamp(0xfde1b2,0xffd799,2.9)
+ const tail=lamp(0x950600,0xff1304,1.1),amber=lamp(0xd75103,0xef5802,.7),head=lamp(0xfde1b2,0xffb352,1.74)
  const flare=tex(128,128,g=>{
   let b=g.createRadialGradient(64,64,0,64,64,64)
   for(let [p,c] of [[0,'white'],[.17,'#ffffff83'],[.5,'#ffffff21'],[1,'#ffffff00']])b.addColorStop(p,c)
@@ -81,7 +81,7 @@ export function vehicle(model){
  const arch=z=>{let d=Math.abs(Math.abs(z)-ax);return d<.458?.392+.463*Math.sqrt(1-(d/.458)**2):.285+.108*(z/l)**6}
  function side(z,y,s,offset=0){
   let f=clamp((hip(z)-y)/.62)
-  return [s*(width(z)+.012*sin(pi*f)-.08*f**4-.019*bell(f-.41,.24)+offset),y,z]
+  return [s*(width(z)+.021*sin(pi*f)-.087*f**4-.031*bell(f-.41,.19)+.009*bell(f-.72,.052)+offset),y,z]
  }
  box(0,.355,0,1.38,.268,l*1.86,black,.052)
  grid(112,52,(f,u)=>{let z=mix(-l,l,f),x=u*2-1;return [x*topWidth(z),bonnet(z,x),z]},paint)
@@ -147,6 +147,19 @@ export function vehicle(model){
   box(s*.371,.926,.306,.405,.391,.16,black,.078).rotation.x=.17
   box(s*.371,1.116,.338,.245,.17,.135,dark,.056)
  }
+ // Helmet, harness and roll cage.
+ const visor=mat(0x111517,.72,.09)
+ const shell=(x,y,z,rx,ry,rz,m)=>add(new T.SphereGeometry(1,24,16),m,x,y,z).scale.set(rx,ry,rz)
+ shell(-.37,.958,.084,.228,.206,.149,dark)
+ shell(-.37,1.132,.04,.134,.148,.145,ivory)
+ shell(-.37,1.148,-.031,.129,.066,.101,visor)
+ for(let s of [-1,1]){
+  curve([[-.37+s*.131,1.035,.083],[-.37+s*.172,.984,-.041],[-.37+s*.117,1.012,front+.374]],.045,dark)
+  shell(-.37+s*.116,1.021,front+.358,.04,.051,.044,black)
+  curve([[s*.559,.92,.68],[s*.55,1.168,.56],[s*.455,1.205,.52],[0,1.219,.52]],.021,steel)
+  curve([[s*.51,.955,back-.22],[-s*.47,1.185,.601]],.018,steel)
+ }
+ box(0,1.188,topA+.056,.259,.062,.04,dark,.016)
  box(0,.969,front+.178,1.37,.089,.29,dark,.04)
  ring(-.36,1.03,front+.358,.144,.016,dark).rotation.x=-.28
  for(let i=0;i<2;i++)curve([[-.59+.69*i,.949,front-.01],[-.416+.67*i,.99,front+.028],[.031+.68*i,.98,front+.043]],.009,dark)
@@ -185,7 +198,12 @@ export function vehicle(model){
    cyl(x,y,-l-.083,.125,.072,dark)
    ring(x,y,-l-.121,.109,.012,chrome)
    cyl(x,y,-l-.116,.099,.016,head)
-   light(x,y,-l-.206,.85,true)
+   for(let k=-4;k<=4;k++){
+    let len=Math.sqrt(.098**2-(k*.019)**2)
+    box(x+k*.019,y,-l-.127,.002,len*2,.003,steel)
+   }
+   ring(x,y,-l-.126,.093,.004,steel)
+   light(x,y,-l-.156,.74,true)
   }
   if(usa){
    for(let j=0;j<3;j++){
@@ -243,14 +261,15 @@ export function vehicle(model){
    box(s*(w-.022),.803,.89,.062,.189,.212,paint,.029).rotation.y=-s*.2
    box(s*(w+.013),.806,.847,.026,.136,.125,dark,.012).rotation.y=-s*.2
    trace(f=>side(-.916+f*1.825,.307,s,.016),.014,chrome)
-  }else grid(28,24,(v,u)=>side(.022-(u-.5)*s*.47,.642+(v-.5)*.47,s,.005),decal)
+  }
+  grid(28,24,(v,u)=>side(.022-(u-.5)*s*.47,.642+(v-.5)*.47,s,.005),decal)
  }
  const dirt=tex(1024,256,g=>{
    let grad=g.createLinearGradient(0,0,0,256);grad.addColorStop(0,'#6c462400');grad.addColorStop(.57,'#bb8b5422');grad.addColorStop(1,'#ba925d9c')
    g.fillStyle=grad;g.fillRect(0,0,1024,256)
    for(let i=0;i<7800;i++){
-    g.fillStyle=R()<.55?'#b7865260':'#3f271b64'
-    const r=.3+R()**4*3.5;g.fillRect(1024*R(),256-246*R()**2,r,r*.71)
+    g.fillStyle=R()<.55?'#d7ae76cf':'#402618bc'
+    const r=.42+R()**4*5.3;g.fillRect(1024*R(),256-246*R()**2,r,r*.71)
    }
  })
  const grime=new T.MeshStandardMaterial({map:dirt,transparent:true,depthWrite:false,side:T.DoubleSide,roughness:1})
@@ -259,6 +278,15 @@ export function vehicle(model){
   o.renderOrder=2
  }
  // Tire tread, bead rings, ventilated brake disc, wheel nuts and inset spokes.
+ const sidewall=tex(512,512,g=>{
+  g.translate(256,256);g.textAlign='center';g.font='900 23px sans-serif';g.fillStyle='#e6cf9f'
+  for(let [word,angle] of [['B A J A   R A L L Y',0],['A L L   T E R R A I N',pi]]){
+   for(let i=0;i<word.length;i++){
+    g.save();g.rotate(angle+(i-(word.length-1)/2)*.072);g.fillText(word[i],0,-201);g.restore()
+   }
+  }
+ })
+ const tireInk=new T.MeshStandardMaterial({map:sidewall,alphaTest:.46,roughness:.79})
  const alloy=mat(it?0xeac983:jp?0xaaa69a:0x908b81,.84,.25)
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let hub=new T.Group();hub.position.set(s*(w-.098),.382,z);group.add(hub)
@@ -284,6 +312,11 @@ export function vehicle(model){
   cyl(s*.168,0,0,.079,.052,alloy,'x',tire);cyl(s*.193,0,0,.042,.019,dark,'x',tire)
   rim(.2,.036,.005,chrome)
   for(let j=0;j<5;j++)cyl(s*.2,.059*cos(j*TAU/5),.059*sin(j*TAU/5),.011,.019,chrome,'x',tire,6)
+  add(new T.PlaneGeometry(.778,.778),tireInk,s*.149,0,0,tire).rotation.y=s*pi/2
+  for(let j=0;j<16;j++){
+   const a=TAU*j/16
+   cyl(s*.159,.145*cos(a),.145*sin(a),.007,.004,black,'x',tire,6)
+  }
   batch(tire)
  }
  batch(body)

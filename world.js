@@ -28,7 +28,7 @@ export function environment(t){
    }
   }
   let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals()
-  return add(geo,m)
+  const part=add(geo,m);part.userData.kind=isroad?'road':'bank';return part
  }
  surface([-t.w,0,t.w],road,true)
  for(let s of [-1,1])surface([t.w-.18,t.w+2.4,t.w+5,t.w+8,t.w+12,24,29,34,42,49].map(k=>k*s),earth,false)
@@ -45,8 +45,36 @@ export function environment(t){
   waves.wrapS=waves.wrapT=T.RepeatWrapping;waves.repeat.set(118,156)
   water=new T.MeshStandardMaterial({map:waves,bumpMap:waves,bumpScale:.065,roughness:.33})
  }
- let base=add(new T.PlaneGeometry(4000,4000),coast?water:earth,0,coast?-9.6:-24);base.rotation.x=-Math.PI/2
+ let base=add(new T.PlaneGeometry(4000,4000),coast?water:earth,0,coast?-9.6:-24);base.rotation.x=-Math.PI/2;base.userData.kind=coast?'water':'bank'
  let batches={};const posts=[]
+ // Graded banks, dunes and a coastal drop between the roadside and the horizon.
+ const cells=new Map()
+ for(let point of t.list){
+  const key=Math.floor(point.x/32)+','+Math.floor(point.z/32)
+  cells.set(key,Math.min(cells.get(key)??Infinity,point.y))
+ }
+ for(let side of [-1,1]){
+  let pos=[],uv=[],idx=[]
+  const steps=12
+  for(let i=0;i<=t.n;i+=2){
+   let d=i*t.ds
+   for(let j=0;j<=steps;j++){
+    let u=(46+j*8)*side,p=t.at(d,u),m=j/steps
+    let baseH=relief(d,46*side)-1
+    let rolling=6+7*Math.sin(p.x*.034+p.z*.029)+4*Math.sin(p.z*.061)+2*Math.cos(p.x*.127)
+    let y=p.y+baseH*(1-m)+rolling*Math.sin(m*Math.PI)-m*m*23
+    if(coast&&side<0)y=p.y+baseH-j*3
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+     const cap=cells.get((Math.floor(p.x/32)+dx)+','+(Math.floor(p.z/32)+dz))
+     if(cap!==undefined)y=Math.min(y,cap-4)
+    }
+    let k=pos.length/3;pos.push(p.x,y,p.z);uv.push(u/12,d/12)
+    if(i&&j)idx.push(k-steps-2,k-steps-1,k,k,k-1,k-steps-2)
+   }
+  }
+  let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals()
+  add(geo,earth).userData.kind='bank'
+ }
  const shapes={post:new T.BoxGeometry(),block:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(1,0),boulder:cliff(11),cliff:cliff(27),trunk:new T.CylinderGeometry(.58,1,1,9),cactus:cactus()}
  const finishes={boulder:stoneMaterial(),cliff:stoneMaterial(),cactus:cactusMat()}
  for(let k of ['pine','grass','bush']){
@@ -62,14 +90,14 @@ export function environment(t){
    let a=i/n*TAU,H=76+row*38+30*Math.sin(a*7+row)+17*Math.sin(a*16+row)+8*Math.cos(a*42)+4*Math.cos(a*79)+5*R()
    if(coast&&Math.cos(a)<-.55)H*=.13+.87*clamp((Math.cos(a)+.87)/.32)
    for(let j=0;j<=6;j++){
-    let r=615+row*112+j*39+R()*23,k=i*7+j
-    pos.push(291+Math.cos(a)*r,-42+H*j/6+R()*(14-j*1.9),Math.sin(a)*r-83)
+    let r=625+row*118+j*32+R()*9+12*Math.sin(32*a+j*.17),k=i*7+j
+    pos.push(291+Math.cos(a)*r,-42+H*j/6+R()*(13-j*1.9)+10*Math.sin(a*29+row)*Math.sin(j*.45)+4*Math.sin(a*132+row),Math.sin(a)*r-83)
     uv.push(i/14,j/3);col.push(...new T.Color(pine?0xbeada0:0xffc193).multiplyScalar(.52+R()*.48+j*.061).toArray())
     if(i&&j)idx.push(k-8,k-7,k,k-8,k,k-1)
    }
   }
   let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals()
-  let ridge=stoneMaterial();ridge.vertexColors=true;add(geo,ridge)
+  let ridge=stoneMaterial();ridge.vertexColors=true;add(geo,ridge).userData.kind='ridge'
  }
  const ochre=pine?0xd7c6bb:coast?0xffe5c0:0xffbc88
  for(let s of [-1,1])for(let d=1;d<t.L;d+=1.07+R()*1.69){
@@ -83,7 +111,7 @@ export function environment(t){
   }else if(r<.14&&!pine){
     put('cactus',R()<.4?0x91a57e:0xc6cf9b,x,y,z,h,h,h,R()*6,(R()-.5)*.09)
   }else if(r<.52){
-    let v=.43+R()**3*(l-t.w-3)*.62
+    let v=.41+R()**3*(l-t.w-3)*.62
     put('boulder',ochre,x,y,z,v,v*(R()+.51),v*.92,R()*6,R()*.3)
   }else{
    let size=.79+R()*1.82
@@ -181,7 +209,7 @@ export function environment(t){
     const mesh=new T.InstancedMesh(shapes[type],mat,chunk.length)
     chunk.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);if(type==='post')posts[i>>1].parts.push([mesh,i,matrix])})
     mesh.castShadow=type!=='grass'&&type!=='stone';mesh.receiveShadow=true
-    mesh.computeBoundingSphere()
+    mesh.computeBoundingSphere();mesh.userData.kind=type
     mesh.userData.range=({grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
     group.add(mesh)
    }
