@@ -8,6 +8,10 @@ import {skyDome} from './materials.js'
 import {tireSpray} from './spray.js'
 import {vehicle} from './car.js'
 import {rng,TAU,mix,wrap,clamp} from './sim.mjs'
+import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
+import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
 export function createView(canvas,rain,mode=2,mobile=false){
  const tuner=adaptive()
  let quality,automatic
@@ -26,6 +30,10 @@ export function createView(canvas,rain,mode=2,mobile=false){
  scene.fog=new T.FogExp2(0xffdfbd,.00185)
  scene.environment=env;scene.environmentRotation.y=rot
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
+ const composerTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType})
+ const composer=new EffectComposer(renderer,composerTarget)
+ const bloom=new UnrealBloomPass(new T.Vector2(1,1),.24,.42,1.05)
+ composer.addPass(new RenderPass(scene,camera));composer.addPass(bloom);composer.addPass(new OutputPass())
  const spray=tireSpray(scene)
  // Keep a bounded ring of tire impressions, shared by all cameras.
  const marks=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(24000*18),3)
@@ -76,7 +84,9 @@ export function createView(canvas,rain,mode=2,mobile=false){
   let w=innerWidth,h=innerHeight
   const ratio=automatic?tuner.current.ratio:[.85,1.1,1.65,2][quality]
   const budget=automatic?tuner.current.budget:[750000,1450000,2560000,4200000][quality]
-  renderer.setDrawingBufferSize(w,h,Math.min(devicePixelRatio,ratio,Math.sqrt(budget/(w*h))))
+  const dpr=Math.min(devicePixelRatio,ratio,Math.sqrt(budget/(w*h)))
+  renderer.setDrawingBufferSize(w,h,dpr)
+  composer.setPixelRatio(dpr);composer.setSize(w,h);bloom.resolution.set(w,h)
   camera.aspect=w/h;camera.updateProjectionMatrix()
   if(rain.width!==w||rain.height!==h){rain.width=w;rain.height=h}
  }
@@ -127,12 +137,13 @@ export function createView(canvas,rain,mode=2,mobile=false){
   for(const light of car.lights){
    light.material.opacity=light.userData.front?.83:brake?.82:.32+wet*.15
   }
-  for(let {hub,tire,front} of car.wheels){
+  for(let {hub,tire,front,blur} of car.wheels){
     const offset=-hub.position.z*Math.cos(s.yaw)+hub.position.x*Math.sin(s.yaw)
     const bump=show||s.air?0:clamp(t.at(s.d+offset).y-p.y-offset*Math.tan(p.pitch),-.044,.044)
     hub.position.y=(current===3?.404:.382)+bump-.035*clamp(s.air*5)
     if(front)hub.rotation.y=show?-.25:-s.steer*.36
     tire.rotation.x-=s.v*dt/.39
+    if(blur)blur.material.opacity=show?0:clamp((speed-16)/22)*.78
   }
   let focus=car.group.position.clone()
   if(show){
@@ -227,7 +238,8 @@ export function createView(canvas,rain,mode=2,mobile=false){
   }
   reflect(car,t.id,show,podium,quality,clock,!show&&view===3)
   if(!podium)nav.draw(t,s,bots,show,clock)
-  renderer.render(scene,camera)
+  if(!mobile&&(quality>=2||show))composer.render()
+  else renderer.render(scene,camera)
   g.clearRect(0,0,rain.width,rain.height)
   if(!show)names(g,camera,t,s,bots)
   if(!show&&view===3&&s.damage>.05){

@@ -3,7 +3,7 @@ import * as T from 'three'
 // Sample the landscape in the clear coat without changing the diffuse HDR lighting.
 // Update one side per capture to avoid rendering six extra views per frame.
 export function reflections(renderer,scene,mobile=false){
- const cube=new T.WebGLCubeRenderTarget(mobile?64:128,{type:renderer.extensions.has("EXT_color_buffer_float")?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const cube=new T.WebGLCubeRenderTarget(mobile?128:256,{type:renderer.extensions.has("EXT_color_buffer_float")?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const probe=new T.CubeCamera(.26,1900,cube)
  const strength={value:0}
  let face=0,last=-1,key=''
@@ -18,9 +18,9 @@ export function reflections(renderer,scene,mobile=false){
     .replace('#include <opaque_fragment>',`
      vec3 eye=normalize(vViewPosition);
      vec3 dir=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-     float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
-     vec3 landscape=textureLod(localScene,dir,${glass?'1.15':'1.95'}).rgb;
-     outgoingLight=mix(outgoingLight,min(landscape,vec3(4.)),reflectivityScale*(${glass?'.22+.36*grazing':'.045+.23*grazing'}));
+     float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
+     vec3 landscape=textureLod(localScene,dir,${glass?'.35':'.65'}).rgb;
+     outgoingLight=mix(outgoingLight,min(landscape,vec3(6.)),reflectivityScale*(${glass?'.26+.54*grazing':'.06+.42*grazing'}));
      #include <opaque_fragment>
     `)
   }

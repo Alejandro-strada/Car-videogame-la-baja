@@ -16,7 +16,18 @@ export function vehicle(model,mobile=false,rival=false){
  group.add(body)
  const mat=(color,metalness=.12,roughness=.45)=>new T.MeshStandardMaterial({color,metalness,roughness})
  const R=rng(id+3),pi=Math.PI,{sin,cos}=Math,lights=[]
- const paint=new T.MeshPhysicalMaterial({color:model>3?data.color:mustang?0x667042:[0x788346,0xc31308,0xe78112][id],metalness:.54,roughness:.237,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
+ const flakeMap=tex(128,128,g=>{
+  const im=g.createImageData(128,128),fR=rng(77)
+  for(let i=0;i<16384;i++){
+   im.data[i*4]=116+Math.round(fR()*24)
+   im.data[i*4+1]=116+Math.round(fR()*24)
+   im.data[i*4+2]=245
+   im.data[i*4+3]=255
+  }
+  g.putImageData(im,0,0)
+ })
+ flakeMap.colorSpace=T.NoColorSpace;flakeMap.wrapS=flakeMap.wrapT=T.RepeatWrapping;flakeMap.repeat.set(16,16)
+ const paint=new T.MeshPhysicalMaterial({color:model>3?data.color:mustang?0x667042:[0x788346,0xc31308,0xe78112][id],metalness:.58,roughness:.237,normalMap:flakeMap,normalScale:new T.Vector2(.055,.055),clearcoat:1,clearcoatRoughness:.075,side:T.DoubleSide})
  const dark=mat(0x111315,.33,.32),steel=mat(0x908e88,.83,.27),chrome=mat(0xeeeeea,.937,.14),rubber=mat(0x171619,.02,.89),black=mat(0x060606,0,.81),ivory=mat(0xffedd4)
  const glass=new T.MeshPhysicalMaterial({color:0x102128,metalness:.36,roughness:.091,clearcoat:1,clearcoatRoughness:.07,transparent:true,opacity:.803,side:T.DoubleSide,depthWrite:false})
  const headLens=new T.MeshPhysicalMaterial({color:0xffffff,metalness:.08,roughness:.035,clearcoat:1,clearcoatRoughness:.02,transparent:true,opacity:.32,side:T.DoubleSide,depthWrite:false})
@@ -454,11 +465,21 @@ export function vehicle(model,mobile=false,rival=false){
    }
   }
  })
- const tireInk=new T.MeshStandardMaterial({map:sidewall,alphaTest:.46,roughness:.79})
+ const tireInk=new T.MeshStandardMaterial({map:sidewall,bumpMap:sidewall,bumpScale:.008,alphaTest:.46,roughness:.79})
  const alloy=mat(it?0xeac983:jp?0xaaa69a:0x908b81,.84,.25)
+ const blurTex=tex(256,256,g=>{
+  const b=g.createRadialGradient(128,128,22,128,128,124)
+  b.addColorStop(0,'rgba(40,40,42,0)');b.addColorStop(.26,'rgba(175,175,170,.42)');b.addColorStop(.68,'rgba(150,150,145,.55)');b.addColorStop(.92,'rgba(30,30,32,.3)');b.addColorStop(1,'rgba(0,0,0,0)')
+  g.fillStyle=b;g.beginPath();g.arc(128,128,124,0,TAU);g.fill()
+  for(let r=36;r<118;r+=9){g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1.5;g.beginPath();g.arc(128,128,r,0,TAU);g.stroke()}
+ })
+ const blurMat=new T.MeshStandardMaterial({map:blurTex,transparent:true,opacity:0,roughness:.35,metalness:.75,depthWrite:false,side:T.DoubleSide})
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let hub=new T.Group();hub.position.set(s*(w-.098),.382,z);group.add(hub)
-  let tire=new T.Group();hub.add(tire);wheels.push({hub,tire,front:z<0})
+  let tire=new T.Group();hub.add(tire)
+  const blur=add(new T.CircleGeometry(.218,32),blurMat,s*.186,0,0,tire)
+  blur.rotation.y=s*pi/2
+  wheels.push({hub,tire,front:z<0,blur})
   if(mustang){tire.scale.set(1.04,1.064,1.064);hub.position.y=.404}
   function rim(y,r,t,m){ring(s*y,0,0,r,t,m,tire).rotation.y=pi/2}
   cyl(0,0,0,.374,.226,rubber,'x',tire,64)
