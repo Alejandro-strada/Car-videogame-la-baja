@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baja Salvaje · Rally internacional</title><link rel="icon" href="DATA_LOGO_ICON">
+<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Baja Salvaje · Rally internacional</title><link rel="icon" href="DATA_LOGO_ICON">
 <style>
 @font-face{font-family:race;src:url(DATA_RACE)}
 @font-face{font-family:body;src:url(DATA_BODY)}
@@ -144,13 +144,99 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
  #garage,#tour{display:inline-flex;margin:8px 8px 2px;font-size:14px}
  .results .winner{background:#151617ad;padding:5px 10px}
 }
+
+/* Phone layouts keep primary actions outside the scrolling choices. */
+body{--safeL:max(12px,env(safe-area-inset-left));--safeR:max(12px,env(safe-area-inset-right));--safeB:max(12px,env(safe-area-inset-bottom));--safeT:max(8px,env(safe-area-inset-top))}
+button{touch-action:manipulation}
+#touch button.held{border-color:#ffb331;background:#ffb331;color:#181818;transform:scale(.95)}
+#touch [data-control=gas].held{background:#fff2c8}
+#autoGas{min-height:44px;margin-top:12px}
+@media(any-pointer:coarse){
+ body{overscroll-behavior:none;-webkit-user-select:none}
+ header,footer{left:max(var(--pad),var(--safeL));right:max(var(--pad),var(--safeR))}
+ header{top:var(--safeT)}footer{bottom:var(--safeB)}
+ .tools button,#pause,#config .mini{width:44px}
+ .link,.switch button{min-height:40px}
+ article{max-height:calc(100dvh - var(--safeT) - var(--safeB));overscroll-behavior:contain}
+ #overlay{padding:var(--safeT) var(--safeR) var(--safeB) var(--safeL)}
+ #hud{touch-action:none}
+ #hud .left{left:var(--safeL)}#hud .right{right:var(--safeR)}
+ #hud .left,#hud .right,#hud .center{top:var(--safeT)}
+ #touch .steering,.touch #map{left:var(--safeL)}
+ #touch .pedals,#touch .tools{right:var(--safeR)}
+ #touch .tools{bottom:calc(var(--safeB) + clamp(56px,16vmin,94px) + 9px)}
+ #touch .tools button{height:44px}
+ .touch #dial{bottom:var(--safeB)}
+ .touch #map{bottom:calc(var(--safeB) + 122px)}
+ #touch button{font-size:14px;backdrop-filter:none}
+ #touch div{gap:5px}
+ #config main{transform:none;left:var(--safeL);max-height:none;overflow-y:auto}
+ #config>#start{position:absolute;bottom:var(--safeB);margin:0;min-height:48px;font-size:20px}
+ #config .choose{margin-top:8px;padding-top:6px}
+ #config .meta{margin-top:0}
+ #config .caption{margin-bottom:2px}
+ #config .switch button{padding:4px 2px}
+}
+@media(any-pointer:coarse) and (orientation:portrait){
+ #home main,#home .go{width:89vw}
+ #home main{top:50%}#home .go{margin-top:25dvh}
+ #home .options{justify-content:space-between;margin-top:10px}
+ #home .eyebrow{margin-top:0}
+ #config main{top:max(33dvh,calc(var(--safeT) + 54px));bottom:calc(var(--safeB) + 56px);width:auto;right:var(--safeR);background:#101317dc}
+ #config>#start{left:var(--safeL);width:calc(100% - var(--safeL) - var(--safeR))}
+ #config h3{font-size:20px}
+ #hud .center{top:calc(var(--safeT) + 88px)}
+ #timer{font-size:24px}
+ #hud .caption,#hud small{letter-spacing:.05em}
+ #turn{top:calc(var(--safeT) + 140px);white-space:nowrap}
+ .touch #notice{top:44%;width:max-content;max-width:92vw}
+ .touch #map{width:23vw}
+ .touch #dial{right:auto;left:calc(var(--safeL) + 26vw);bottom:calc(var(--safeB) + 72px);width:18vw;height:48px;background:#0c131add;border-radius:8px}
+ .touch #rpm{display:none}.touch #speed{font-size:24px}
+ #touch button{width:clamp(44px,14.5vw,72px);height:clamp(62px,16vw,84px)}
+ #touch .tools{bottom:calc(var(--safeB) + clamp(62px,16vw,84px) + 8px)}
+ #touch [data-control=wheel]{width:min(25vw,108px);height:min(25vw,108px)}
+ .wheel #dial{left:calc(var(--safeL) + 26vw)}
+ .touch #map{bottom:calc(var(--safeB) + 125px)}
+}
+@media(any-pointer:coarse) and (orientation:landscape){
+ #home main{left:max(5vw,var(--safeL));width:45vw;top:50%}
+ #home .options{margin-top:5px}
+ #home h1{margin:2vh 0 3vh;font-size:min(12vw,20dvh)}
+ #config main{top:calc(var(--safeT) + 50px);bottom:var(--safeB);width:min(44vw,430px);background:#0b0e12b8;padding:8px}
+ #config>#start{right:var(--safeR);width:min(40vw,350px)}
+ #config .info{display:none}
+ #config h3{font-size:18px}
+ #config .switch button{font-size:14px}
+ #config .switch button,#difficulty button{min-height:36px}
+ #hud .left,#hud .right{max-width:34vw}
+ .touch #map{bottom:calc(var(--safeB) + clamp(56px,16vmin,94px) + 10px)}
+ .wheel #map{bottom:calc(var(--safeB) + 120px)}
+ .touch #dial{width:76px;right:auto;left:calc(var(--safeL) + max(124px,28vmin))}
+ .touch #notice{top:40%}
+}
+@media(any-pointer:coarse) and (max-height:360px){
+ #home .eyebrow,footer,#hud #record{display:none}
+ .touch #dial{width:64px;left:calc(var(--safeL) + 108px)}
+ #touch [data-control=wheel]{width:88px;height:88px}
+ .wheel #map{bottom:calc(var(--safeB) + 94px)}
+}
+@media(any-pointer:coarse) and (orientation:landscape) and (max-aspect-ratio:16/10){
+ .touch #dial{top:calc(var(--safeT) + 60px);left:var(--safeL);height:42px;background:#101317cb;border-radius:8px}
+ .touch #speed{font-size:21px}.touch #rpm{display:none}
+}
+@media(any-pointer:coarse) and (orientation:portrait) and (max-width:350px){
+ #touch button{font-size:12px}
+ #hud .caption{font-size:8px}
+ #home footer .row:last-child{display:none}
+}
 </style>
 <body>
 <canvas id="world"></canvas><div id="shade" hidden></div>
 <section id="home">
 <div id="cover"></div>
 <main>
-<div class="eyebrow">Rally de clásicos · 2.7</div>
+<div class="eyebrow">Rally de clásicos · 2.8</div>
 <h1>BAJA<span>SALVAJE</span></h1>
 <button class="go" id="play">Jugar <i data-icon="next"></i></button>
 <div class="options"><button class="link" id="records"><i data-icon="cup"></i>Récords</button><button class="link" id="keys"><i data-icon="keys"></i>Controles</button></div>

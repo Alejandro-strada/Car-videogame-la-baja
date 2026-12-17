@@ -140,6 +140,9 @@ export function createView(canvas,rain,quality=2){
    if(follow===undefined)follow=target
    follow+=wrap(target-follow)*(1-Math.exp(-dt*8.7))
    let near=view===1,far=view===2,dist=near?-.93:far?9.3:6.75,ht=near?1.345:far?4.4:2.62
+   // Keep road and shoulders visible above the phone controls.
+   const portrait=clamp((1-camera.aspect)*2)
+   if(!near){dist+=portrait*2.65;ht+=portrait*1.35}
    let dir=near?a-s.slip*.18:follow
    const grade=(t.at(s.d+8).y-t.at(s.d-6).y)/14
    camera.position.copy(focus).add(new T.Vector3(-Math.sin(dir)*dist,ht-dist*grade*Math.cos(dir-p.a),Math.cos(dir)*dist))
@@ -148,6 +151,7 @@ export function createView(canvas,rain,quality=2){
    focus.add(new T.Vector3(Math.sin(dir)*aim,(near?.32:far?-.33:.29)+aim*grade*Math.cos(dir-p.a),-Math.cos(dir)*aim))
    camera.fov=(near?68:far?59:54)+clamp(speed/50)*9
    camera.lookAt(focus)
+   if(portrait&&!near)camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.084*portrait,innerWidth,innerHeight)
    bank=mix(bank,-.019*s.rot,1-Math.exp(-dt*5))
    camera.rotateZ(bank)
    if(view===3){

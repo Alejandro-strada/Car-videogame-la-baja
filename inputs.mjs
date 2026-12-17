@@ -8,23 +8,35 @@ export function controls(action){
  const touch=document.getElementById('touch')
  const pressed=new Map()
  let prev=[],wheel=0
- function clear(){pressed.clear();wheel=0;document.getElementById('wheel').style.rotate='0deg'}
+ const buttons=[...touch.querySelectorAll('button')]
+ function highlight(){
+  const held=new Set(pressed.values())
+  for(const btn of buttons)btn.classList.toggle('held',held.has(btn.dataset.control))
+ }
+ function clear(){pressed.clear();highlight();wheel=0;document.getElementById('wheel').style.rotate='0deg'}
  function steer(e){
   const box=e.currentTarget.getBoundingClientRect()
   wheel=Math.max(-1,Math.min(1,(e.clientX-box.left-box.width/2)*2/box.width))
   document.getElementById('wheel').style.rotate=(wheel*80)+'deg'
  }
- for(const button of touch.querySelectorAll('button')){
+ for(const button of buttons){
   const key=button.dataset.control
   button.onpointerdown=e=>{
-   e.preventDefault();button.setPointerCapture(e.pointerId);pressed.set(e.pointerId,key)
+   e.preventDefault();button.setPointerCapture(e.pointerId);pressed.set(e.pointerId,key);highlight()
    if(key==='wheel')steer(e)
    if(key==='camera'||key==='reset')action(key)
   }
-  button.onpointermove=e=>{if(pressed.get(e.pointerId)==='wheel')steer(e)}
+  button.onpointermove=e=>{
+   if(!pressed.has(e.pointerId))return
+   if(key==='wheel')return steer(e)
+   if(!button.closest('.steering,.pedals'))return
+   const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('button')
+   const next=hit&&hit.parentElement===button.parentElement?hit.dataset.control:null
+   if(next!==pressed.get(e.pointerId)){pressed.set(e.pointerId,next);highlight()}
+  }
   button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
    if(pressed.get(e.pointerId)==='wheel')wheel=0
-   pressed.delete(e.pointerId)
+   pressed.delete(e.pointerId);highlight()
    if(!wheel)document.getElementById('wheel').style.rotate='0deg'
   }
  }

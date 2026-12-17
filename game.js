@@ -1,13 +1,23 @@
 import {catalog,finishes,setup,owned,profile,save,tune,reward,level} from './garage.mjs'
 import {controls as inputDevice} from './inputs.mjs'
-let touchMode=matchMedia('(any-pointer:coarse)').matches?1:0
+const phone=matchMedia('(any-pointer:coarse)')
+let autoGas=false,touchMode=phone.matches?1:0
+try{autoGas=localStorage.getItem('baja-auto')==='1'}catch{}
+function layoutStart(){
+ const start=document.getElementById('start')
+ if(phone.matches)document.getElementById('config').append(start)
+ else document.querySelector('#config .options').before(start)
+}
+layoutStart()
+phone.addEventListener('change',layoutStart)
 try{touchMode=Number(localStorage.getItem('baja-touch')??touchMode)}catch{}
 function touchUI(){
  document.body.classList.toggle('touch',!!touchMode)
  document.body.classList.toggle('wheel',touchMode===2)
 }
+if(phone.matches&&!touchMode)touchMode=1
 touchUI()
-let quality=matchMedia('(any-pointer:coarse)').matches?1:2
+let quality=phone.matches?0:2
 try{
  const saved=localStorage.getItem('baja-quality')
  if(['0','1','2','3'].includes(saved))quality=Number(saved)
@@ -174,14 +184,20 @@ const device=inputDevice(action=>{
 function controls(){
  const list=[['Acelerar','W','↑'],['Frenar y reversa','S','↓'],['Girar','A','D','←','→'],['Freno de mano','Espacio'],['Cambiar cámara','C'],['Mirar atrás','B'],['Volver a pista (+3 s)','R'],['Pausa y reinicio','Esc'],['Sonido','M']]
  modal('controls','Controles','<button id="touchChoice" class="go">Táctil · '+['Desactivado','Flechas','Volante'][touchMode]+'</button><p class="tip">Mando · stick izquierdo para girar, RT/R2 para acelerar, LT/L2 para frenar, A/× para derrapar, Y/△ para cámara, LB/L1 para mirar atrás, X/□ para volver y Start para pausa.</p>'+list.map(([v,...keys])=>'<div class="line">'+v+'<div>'+keys.map(k=>'<kbd>'+k+'</kbd>').join('')+'</div></div>').join('')+'<p class="tip">Para derrapar, gira y toca Espacio al entrar en la curva. Suéltalo y gira suavemente al lado contrario. En lluvia, frena antes.</p>')
- on('touchChoice',()=>{touchMode=(touchMode+1)%3;try{localStorage.setItem('baja-touch',touchMode)}catch{}touchUI();controls()})
+ if(phone.matches||touchMode){
+  $('touchChoice').insertAdjacentHTML('afterend','<button class="shop" id="autoGas"></button><p class="tip">Gira con el pulgar izquierdo y acelera con GAS. Mantén FRENO para ir en reversa. Pulsa DERRAPE al girar o PISTA para regresar al camino (+3 s).</p>')
+  const update=()=>{txt('autoGas','Aceleración automática · '+(autoGas?'Sí':'No'));$('autoGas').setAttribute('aria-pressed',String(autoGas))}
+  update()
+  on('autoGas',()=>{autoGas=!autoGas;try{localStorage.setItem('baja-auto',+autoGas)}catch{}update()})
+ }
+ on('touchChoice',()=>{touchMode=phone.matches?(touchMode===1?2:1):(touchMode+1)%3;try{localStorage.setItem('baja-touch',touchMode)}catch{}touchUI();controls()})
 }
 function records(){
  modal('records','Récords · '+laps+(laps>1?' vueltas':' vuelta'),tracks.map((v,i)=>'<div class="caption" style="margin:2.8vh 0 .4vh">'+v.name+'</div>'+cars.map((c,j)=>'<div class="line">'+c.name+'<span>'+format(scores[scoreKey(i,j)])+'</span></div>').join('')).join(''))
 }
 function pause(){
  if(dialog||mode!=='run')return
- modal('pause','Pausa','<p>'+t.name+' · '+cars[ci].name+' · '+format(s.time+s.penalty)+'</p><button class="go" id="resume">Continuar'+icon('next')+'</button><button class="link" id="restart">Reiniciar carrera</button><button class="link" id="quit">Cambiar coche o circuito</button><button class="link" id="quiet"></button><p class="tip">WASD o flechas para manejar · Espacio para derrapar · C para la cámara · R para volver a pista (+3 s)</p>')
+ modal('pause','Pausa','<p>'+t.name+' · '+cars[ci].name+' · '+format(s.time+s.penalty)+'</p><button class="go" id="resume">Continuar'+icon('next')+'</button><button class="link" id="restart">Reiniciar carrera</button><button class="link" id="quit">Cambiar coche o circuito</button><button class="link" id="quiet"></button><p class="tip">'+(touchMode?'Gira con la izquierda y usa los pedales con la derecha. VISTA cambia la cámara.':'WASD o flechas para manejar · Espacio para derrapar · C para la cámara · R para volver a pista (+3 s)')+'</p>')
  on('resume',close);on('restart',start);on('quit',config);on('quiet',toggleSound);updateQuiet()
 }
 function updateQuiet(){if(dialog==='pause')txt('quiet',enabled?'Silenciar':'Activar sonido')}
@@ -218,7 +234,7 @@ function finish(){
  on('choose',config)
 }
 on('play',config);on('start',start);on('back',()=>page('home'));on('keys',controls);on('showKeys',controls);on('records',records);on('pause',pause);on('mute',toggleSound)
-on('full',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{modal('screen','Pantalla completa','<p>Usa Control + ⌘ + F para ampliar la ventana en tu Mac.</p>')}})
+on('full',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{modal('screen','Pantalla completa',phone.matches?'<p>Gira el teléfono para jugar en horizontal. Si usas Safari, abre Compartir y selecciona Agregar a inicio.</p>':'<p>Usa Control + ⌘ + F para ampliar la ventana en tu Mac.</p>')}})
 function change(track,d){if(track){ti=(ti+tracks.length+d)%tracks.length;t=route(ti)}else ci=roster[(roster.indexOf(ci)+6+d)%6];refresh()}
 for(let i of ['t','c'])for(let d of [-1,1])on(i+(d<0?'prev':'next'),()=>change(i==='t',d))
 function message(q,d=1.65){toast=q;duration=d}
@@ -280,7 +296,7 @@ function hud(weather,input,dt){
  txt('grip',[t.id===3?'Nieve':t.id===5?'Asfalto':'Tierra seca','Agarre bajo','Visibilidad baja'][weather.type]+(s.damage?' · Daño '+Math.round(s.damage*100)+'%':''))
  $('fill').style.width=s.d/t.total*100+'%';txt('distance',km(s.d)+' / '+km(t.total));txt('lap','Vuelta '+Math.min(laps,1+Math.floor(s.d/t.L))+'/'+laps)
  duration-=dt
- txt('notice',duration>0?toast:count>0?(touchMode?'MANTÉN GAS PARA SALIR':'W / ↑  ACELERAR    ·    ESPACIO  DERRAPAR'):Math.cos(s.yaw)<0?'SENTIDO CONTRARIO  ·  R PARA VOLVER':s.off?'FUERA DE PISTA':Math.abs(s.slip)>.23&&speed>9?'DERRAPE   '+Math.round(Math.abs(s.slip)*180/Math.PI)+'°':'')
+ txt('notice',duration>0?toast:count>0?(touchMode?(autoGas?'GAS AUTOMÁTICO':'MANTÉN GAS PARA SALIR'):'W / ↑  ACELERAR    ·    ESPACIO  DERRAPAR'):Math.cos(s.yaw)<0?touchMode?'SENTIDO CONTRARIO · PULSA PISTA':'SENTIDO CONTRARIO  ·  R PARA VOLVER':s.off?'FUERA DE PISTA':Math.abs(s.slip)>.23&&speed>9?'DERRAPE   '+Math.round(Math.abs(s.slip)*180/Math.PI)+'°':'')
  let warning=''
  if(speed>10&&s.v>0&&Math.cos(s.yaw)>0){
   for(let ahead=15;ahead<Math.min(speed*3+15,t.total-s.d);ahead+=5){
@@ -323,6 +339,7 @@ function loop(now){
  if(mode==='config'||mode==='home'){view.frame(s,{wet:0,dust:0},0,true,false,dt);return}
  let input={gas:+!!(keys.KeyW||keys.ArrowUp),brake:+!!(keys.KeyS||keys.ArrowDown),turn:Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),hand:!!keys.Space}
  input.gas ||= pad.gas;input.brake ||= pad.brake;input.turn ||= pad.turn;input.hand ||= pad.hand
+ if(touchMode&&autoGas&&!input.brake&&!input.hand)input.gas=1
  count-=dt
  let remain=Math.min(dt,Math.max(-count,0))
  while(remain>0&&s.d<t.total){
