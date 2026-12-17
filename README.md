@@ -16,6 +16,10 @@ El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidens
 
 El mapa muestra el relieve del circuito y la posición de los pilotos. En carrera puedes ver el nombre de cada rival sobre su coche. Al terminar, la cámara presenta el coche ganador junto a tus resultados.
 
+## Versión 2.7
+
+Cada clásico tiene su propio perfil de techo, ventanillas, salpicaderas y pliegues laterales. El Mustang Boss 429 incorpora una parrilla redondeada, cofre con toma de aire integrada, entradas laterales y una cajuela con borde elevado. El Cóndor RX y el Fulmine 1600 llevan arcos de rueda ensanchados con fijaciones visibles.
+
 ## Versión 2.6
 
 El relieve y la velocidad determinan los saltos. La suspensión responde al aterrizar, frenar y girar. La lluvia y la nieve alargan la frenada. Frena antes de entrar a una curva para reservar agarre para la dirección.

@@ -58,6 +58,7 @@ export function vehicle(model){
   if(axis==='z')o.rotation.x=pi/2
   return o
  }
+ const shell=(x,y,z,rx,ry,rz,m)=>add(new T.SphereGeometry(1,24,16),m,x,y,z).scale.set(rx,ry,rz)
  function ring(x,y,z,r,t,m,p=body){return add(new T.TorusGeometry(r,t,8,48),m,x,y,z,p)}
  function curve(points,r,m){
   return add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),Math.max(8,points.length*2),r,6,false),m)
@@ -71,17 +72,32 @@ export function vehicle(model){
   let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();return add(geo,m)
  }
  function trace(fn,r,m,n=17){curve(Array.from({length:n+1},(_,i)=>fn(i/n)),r,m)}
- const l=mustang?2.415:[2.37,2.015,2.185][id],w=[.963,.866,.906][id],ax=[1.395,1.215,1.245][id],h=[1.345,1.395,1.30][id]
- const front=[-.82,-.95,-.565][id],topA=[-.153,-.42,.088][id],topB=mustang?.546:[.67,.67,.605][id],back=mustang?1.98:[1.87,1.245,1.86][id]
+ // Half-length, half-width, axle, crown, windshield, roof limits, rear glass,
+ // quarter window cut, fender swell, wheel arch extension and shoulder crease.
+ const [l,w,ax,h,front,topA,topB,back,wide,swell,flareOut,crease]=[
+  [2.37,.963,1.395,1.356,-.82,-.153,.74,1.59,.245,.074,.034,.018],
+  [2.015,.866,1.215,1.395,-.95,-.42,.67,1.245,.16,.056,.021,.012],
+  [2.185,.906,1.245,1.315,-.565,.065,.63,1.89,.32,.091,.043,.009],
+  [2.415,.963,1.395,1.405,-.87,-.185,.635,1.97,.365,.096,.046,.024],
+  [2.285,.991,1.395,1.46,-.93,-.34,.83,1.41,.295,.088,.064,.026],
+  [2.07,.89,1.215,1.347,-.855,-.285,.55,1.56,.225,.078,.058,.017]
+ ][model]
  const bell=(x,k)=>Math.exp(-((x/k)**2))
- const width=z=>w-.043+(mustang?.092:.062)*bell(Math.abs(z)-ax,.54)-.062*(Math.abs(z)/l)**9
- const hip=z=>.909+(mustang?.049*bell(z-ax,.64)+.028*bell(z+ax,.54):0)+.046*z/l+.055*bell(Math.abs(z)-ax,.46)-.028*(Math.abs(z)/l)**10+(jp?-.118*clamp(-z/l)**3:it?.021:0)
- const bonnet=(z,u)=>hip(z)+.035*(1-u*u)+(mustang?.034*bell(u,.41)*bell(z+1.48,.74):0)+.043*bell(Math.abs(u)-.85,.128)*bell(Math.abs(z)-ax,.77)+.022*bell(u,.53)*clamp(-z/l)
+ const width=z=>w-.043+swell*bell(Math.abs(z)-ax,mustang?.67:.54)-.062*(Math.abs(z)/l)**9
+ const hip=z=>.913+.046*z/l-.028*(Math.abs(z)/l)**10+
+  (mustang?.079*bell(z-ax,.78)+.067*bell(z+ax,.74)+.038*bell(z-l,.32):
+   .057*bell(Math.abs(z)-ax,.54)+(jp?-.118*clamp(-z/l)**3:it?.021:model===4?.041:0))
+ const bonnet=(z,u)=>hip(z)+.035*(1-u*u)+
+  (mustang?.036*bell(u,.41)*bell(z+1.48,.74):0)+
+  .041*bell(Math.abs(u)-.85,.142)*bell(Math.abs(z)-ax,.77)+.022*bell(u,.53)*clamp(-z/l)+
+  crease*bell(Math.abs(u)-.51,.079)*bell(z+1.52,.76)
  const topWidth=z=>width(z)-.061
  const arch=z=>{let d=Math.abs(Math.abs(z)-ax);return d<.458?.392+.463*Math.sqrt(1-(d/.458)**2):.285+.108*(z/l)**6}
  function side(z,y,s,offset=0){
   let f=clamp((hip(z)-y)/.62)
-  return [s*(width(z)+.021*sin(pi*f)-.087*f**4-.031*bell(f-.41,.19)+.009*bell(f-.72,.052)+offset),y,z]
+  const shoulder=(crease*.67*bell(f-.206,.095)-.008*bell(f-.35,.16))*(1-bell(Math.abs(z)-ax,.73))
+  const waist=(mustang?.025:.016)*bell(z,.91)*bell(f-.55,.29)
+  return [s*(width(z)+.021*sin(pi*f)-.073*f**4+shoulder-waist+.009*bell(f-.72,.052)+offset),y,z]
  }
  box(0,.355,0,1.38,.268,l*1.86,black,.052)
  grid(112,52,(f,u)=>{let z=mix(-l,l,f),x=u*2-1;return [x*topWidth(z),bonnet(z,x),z]},paint)
@@ -90,14 +106,24 @@ export function vehicle(model){
    let z=mix(-l,l,f),a=u*pi*.5
    return [s*(topWidth(z)+.061*sin(a)),hip(z)-.046+(bonnet(z,1)-hip(z)+.046)*cos(a),z]
   },paint)
-  grid(256,16,(f,u)=>{
+  grid(256,24,(f,u)=>{
    let z=mix(-l,l,f),y=mix(hip(z)-.046,arch(z),u)
    let v=side(z,y,s);v[0]=mix(width(z)*s,v[0],clamp(u*5));return v
   },paint)
   for(let z0 of [-ax,ax]){
-   let lip=(f,off=0)=>{let a=f*pi,z=z0+.458*cos(a);return side(z,.392+.463*sin(a),s,off)}
-   trace(f=>lip(f,.006),.021,paint,38);trace(f=>lip(f,-.008),.025,dark,38)
-   grid(44,2,(f,u)=>{let [x,y,z]=lip(f);return [x-s*.36*u,y-.018*u,z]},black)
+   // Pressed arch with a rolled return into the wheel well.
+   function lip(f,u){
+    const a=f*pi,z=z0+(.458+.088*u)*cos(a),edge=.392+.463*sin(a)
+    const y=edge+u*Math.min(.09*sin(a),Math.max(0,hip(z)-.055-edge))
+    const p=side(z,y,s)
+    const rimWidth=width(z0)+flareOut*.42-.051*cos(a)**2
+    p[0]=mix(s*rimWidth,p[0],u*u*(3-2*u))+s*.003
+    return p
+   }
+   grid(52,7,lip,paint)
+   trace(f=>lip(f,0),model===4?.014:.006,model===4?dark:chrome,42)
+   grid(52,2,(f,u)=>{let [x,y,z]=lip(f,0);return [x-s*.36*u,y-.018*u,z]},black)
+   if(model>=4)for(let i=1;i<8;i++)cyl(...lip(i/8,.36),.009,.014,steel,'x',body,8)
    cyl(s*.603,.392,z0,.449,.063,black,'x')
   }
   let start=-ax+.47,end=ax-.47
@@ -110,41 +136,52 @@ export function vehicle(model){
   if(!usa)grid(52,5,(f,v)=>{let z=mix(-l+.035,front,f),u=.18+v*.145;return [s*topWidth(z)*u,bonnet(z,u)+.003,z]},accent)
  }
  const visorGlass=mat(0x82959b,.89,.065)
- const roofW=w-(it?.221:.27),glassW=w-.134
+ const roofW=w-(it?.221:mustang?.245:.27),glassW=w-.134
  function roof(f,u){
   let z=mix(topA,topB,f),x=u*2-1
-  return [x*(roofW+.018*sin(f*pi)),h-.039*x*x-.026*(2*f-1)**2,z]
+  return [x*(roofW+.018*sin(f*pi)),h-.024*x*x-.027*x**8-.033*(2*f-1)**2,z]
  }
  function screen(f,u,rear){
   const x=u*2-1,z0=rear?back:front,z1=rear?topB:topA,z=mix(z0,z1,f)
-  return [x*mix(glassW,roofW,f),mix(bonnet(z0,x*.9)+.003,h-.026-.039*x*x,f)+.019*sin(f*pi),z+(rear?1:-1)*.059*(1-x*x)*sin(f*pi)]
+  const y0=bonnet(z0,x*glassW/topWidth(z0))
+  return [x*mix(glassW,roofW,f),mix(y0,h-.033-.024*x*x-.027*x**8,f)+(rear?.039:.023)*sin(f*pi),z+(rear?1:-1)*.059*(1-x*x)*sin(f*pi)]
  }
  grid(24,30,roof,paint)
  for(let rear of [false,true]){
-  grid(22,34,(f,u)=>screen(f,u,rear),glass)
+  const inset=rear?(mustang?.118:jp?.091:.065):0
+  grid(22,34,(f,u)=>screen(f,mix(inset,1-inset,u),rear),glass)
+  if(rear)for(const dir of [-1,1]){
+   const panel=(f,u)=>screen(f,.5+dir*(.5-inset*u),true)
+   grid(22,7,panel,paint)
+   trace(f=>panel(f,1),.012,chrome)
+  }
   for(let f of [0,1])trace(u=>screen(f,u,rear),.014,chrome)
-  if(rear)for(let j=0;j<10;j++)trace(u=>screen(.075+j*.087,u*.94+.03,true),.0016,steel)
+  if(rear)for(let j=0;j<10;j++)trace(u=>screen(.075+j*.087,mix(inset,1-inset,u),true),.0016,steel)
  }
  for(let s of [-1,1]){
   function P(f,u){
    let A=screen(u,s>0?1:0,false),B=screen(u,s>0?1:0,true)
-   return [mix(A[0],B[0],f)+s*.016*sin(pi*f)*u,mix(A[1],B[1],f)+sin(pi*f)*.026*u,mix(A[2],B[2],f)]
+   const z=mix(A[2],B[2],f)
+   const baseZ=mix(front,back,f),sill=bonnet(baseZ,glassW/topWidth(baseZ))
+   const crown=h-.051-.033*(2*f-1)**2
+   return [mix(A[0],B[0],f)+s*.018*sin(pi*f)*u,mix(sill,crown,u)+mix(.023,.039,f)*sin(pi*u),z]
   }
-  let wide=it?.16:jp?.31:.255
-  grid(24,12,P,glass);grid(9,16,(f,u)=>P(mix(1-wide,1,f),u),paint)
-  grid(48,4,(f,u)=>{let [x,y,z]=P(f,0);return [x+s*.028*u,mix(y+.008,bonnet(z,1)-.016,u),z]},paint)
+  const cut=u=>1-wide+.045*sin(pi*u)
+  grid(24,16,(f,u)=>P(f*cut(u),u),glass)
+  grid(16,16,(f,u)=>P(mix(cut(u),1,f),u),paint)
   for(let f of [0,1]){
    trace(u=>P(f,u),.032,paint);trace(u=>{let v=P(f,u);v[0]+=s*.032;return v},.009,chrome)
   }
   for(let u of [0,1])trace(f=>P(f,u),.015,chrome)
-  trace(u=>P(it?.611:.575,u),.024,black);trace(u=>P(1-wide,u),.012,chrome)
-  if(usa)for(let k=0;k<5;k++)trace(f=>{let p=P(.802+.124*f,.21+k*.102);p[0]+=.013*s;return p},.016,dark)
+  trace(u=>P(mustang?.509:it?.611:.575,u),.017,black)
+  trace(u=>P(cut(u),u),.012,chrome)
+  if(usa)for(let k=0;k<5;k++)trace(f=>{let p=P(mix(cut(.21+k*.102)+.04,.926,f),.21+k*.102);p[0]+=.013*s;return p},.016,dark)
   let z=it?.29:.51
   box(...side(z,.815,s,.02),.036,.025,.182,chrome,.012);cyl(...side(z,.764,s,.01),.018,.015,chrome,'x',body,12)
   let Z=front+.24
   curve([[s*(w-.07),.91,Z],[s*(w+.032),1.01,Z-.02],[s*(w+.104),1.025,Z]],.014,chrome)
   if(mustang){
-   cyl(s*(w+.093),1.034,Z,.082,.066,chrome)
+   shell(s*(w+.093),1.034,Z-.003,.088,.081,.068,chrome)
    ring(s*(w+.093),1.034,Z+.033,.074,.006,steel)
    cyl(s*(w+.093),1.034,Z+.034,.069,.004,visorGlass)
   }else{
@@ -156,7 +193,7 @@ export function vehicle(model){
  }
  // Helmet, harness and roll cage.
  const visor=mat(0x111517,.72,.09)
- const shell=(x,y,z,rx,ry,rz,m)=>add(new T.SphereGeometry(1,24,16),m,x,y,z).scale.set(rx,ry,rz)
+
  shell(-.37,.958,.084,.228,.206,.149,dark)
  shell(-.37,1.132,.04,.134,.148,.145,ivory)
  shell(-.37,1.148,-.031,.129,.066,.101,visor)
@@ -176,8 +213,15 @@ export function vehicle(model){
    const z=mix(-l+.018,front-.014,f),x=(v-.5)*(.63+.23*f)
    return [x*topWidth(z),bonnet(z,x)+.005,z]
   },dark)
-  box(0,1.023,-1.49,.586,.128,.934,dark,.048).rotation.x=.021
-  box(0,1.038,-1.959,.51,.074,.027,black,.013)
+  // Taper the scoop into the running surface of the hood.
+  const scoop=(f,u)=>{
+   const x=2*u-1,z=-1.959+.972*f
+   const y=bonnet(z,0)
+   return [.322*x*(1-.25*f),mix(1.094,y+.006,f*f)-.018*x*x-.087*x**12,z]
+  }
+  grid(28,36,scoop,dark)
+  grid(8,36,(f,u)=>{const [x,y,z]=scoop(0,u);return [x,mix(.97,y,f),z]},dark)
+  box(0,1.041,-1.963,.539,.072,.027,black,.013)
   box(0,1.038,-1.976,.016,.079,.008,steel,.003)
   for(let s of [-1,1]){
    const x=s*.469,z=-2.115,y=bonnet(z,x/topWidth(z))
@@ -195,15 +239,22 @@ export function vehicle(model){
  for(let s of [-1,1]){
   const rear=s>0,z=l*s,y=rear?.722:(jp?.601:.662),W=width(z)*2
   box(0,(hip(z)+.346)*.5,z-.06*s,W,hip(z)-.346,.17,paint,.065)
-  box(0,y,z+.009*s,W-.066,rear?.316:.293,.093,chrome,.041)
-  box(0,y,z+.033*s,W-.094,rear?.286:.27,.071,black,.035)
+  if(!mustang||rear)box(0,y,z+.009*s,W-.066,rear?.316:.293,.093,chrome,.041)
+  box(0,y,z+.033*s,mustang&&!rear?1.535:W-.094,rear?.286:.27,.071,black,.035)
   if(!rear){
    const meshMetal=mat(0x272421,.57,.39)
-   for(let i=-4;i<=4;i++)box(0,y+.027*i,z-.07,W-.164,.005,.014,meshMetal)
+   for(let i=-4;i<=4;i++)box(0,y+.027*i,z-.07,mustang?1.405:W-.164,.005,.014,meshMetal)
    if(mustang){
-    // Wrap the leading edge around both outboard lights.
+    // Radiused nose returns from the chrome lip to the inset grille.
+    const rimPoint=(f,u)=>{
+     const a=TAU*f,c=cos(a),v=sin(a)
+     const x=Math.sign(c)*Math.abs(c)**.34,dy=Math.sign(v)*Math.abs(v)**.64
+     return [x*(.808+.037*u),y+dy*(.151+.047*u)+.007*(1-x*x),z-.126+.098*u*u+.016*x*x]
+    }
+    grid(108,8,rimPoint,paint)
+    grid(108,3,(f,u)=>{const p=rimPoint(f,0);p[2]+=.064*u;return p},dark)
+    trace(f=>rimPoint(f,0),.012,chrome,108)
     for(const q of [-1,1]){
-     curve([[0,y+.147,z-.09],[q*.52,y+.147,z-.096],[q*.784,y+.134,z-.108],[q*.823,y,z-.099],[q*.78,y-.136,z-.098],[q*.54,y-.15,z-.094],[0,y-.144,z-.088]],.011,chrome)
      box(q*.336,.35,z-.045,.486,.098,.06,black,.028)
      box(q*.75,.365,z-.049,.133,.063,.061,amber,.014)
      box(q*.825,.543,z+.202,.026,.061,.164,amber,.01)
@@ -212,14 +263,23 @@ export function vehicle(model){
    for(let j=-15;j<=15;j++)box(j*.046,y,z-.074,.006,.232,.012,dark)
   }
   let Y=rear?.483:jp?.401:.448
-  box(0,Y,z+s*.061,W+.018,.093,.159,chrome,.042)
+  // One continuous wraparound bumper, with a bullnose cross section.
+  const bumper=(f,u)=>{
+   const x=2*f-1,a=u*TAU
+   return [x*(W*.5+.018),Y+.05*sin(a),z+s*(.068+.079*cos(a)-.181*x**10)]
+  }
+  chrome.side=T.DoubleSide
+  grid(64,14,bumper,chrome)
   for(let q of [-1,1]){
    box(q*(W/2-.016),Y,z-s*.1,.071,.084,.348,chrome,.034)
    box(q*(W/2-.2),Y,z+s*.14,.036,.031,.019,dark,.008)
    box(q*(W/2-.206),Y-.099,z+s*.033,.137,.051,.021,rear?ivory:amber,.01)
   }
  }
- box(0,.308,-l+.083,1.58,.074,.332,dark,.028)
+ grid(56,12,(f,u)=>{
+  const x=2*f-1,a=u*TAU
+  return [x*(width(-l)-.032),.307+.032*sin(a)+.026*x**6,-l+.064+.154*cos(a)+.086*x**6]
+ },dark)
  for(let s of [-1,1]){
   let z=s*l,y=hip(z)
   grid(3,45,(u,f)=>{let x=f*2-1;return [x*topWidth(z),mix(y-.07,bonnet(z,x),u),z+s*.004]},paint)
@@ -277,9 +337,17 @@ export function vehicle(model){
   box(0,.995,l-.034,1.718,.048,.198,dark,.017).rotation.x=-.34
   for(let x of [-.621,.621])box(x,.954,l-.066,.041,.137,.123,dark,.009)
  }
- if(usa)trace(f=>{let x=f*2-1;return [x*.799,.95+.016*(1-x*x),l-.018]},.027,paint)
+ if(usa){
+  const deck=(f,u)=>{
+   const x=u*2-1,z=l-.24+.242*f
+   return [x*topWidth(z),bonnet(z,x)+.003+(mustang?.066:.045)*f*f*(1-x**6),z]
+  }
+  grid(12,44,deck,paint)
+  grid(4,44,(f,u)=>{const p=deck(1,u);p[1]=mix(hip(l)-.02,p[1],f);p[2]+=.006;return p},paint)
+  trace(u=>deck(1,u),.006,chrome,44)
+ }
  const emblem=tex(512,96,g=>{
-  g.fillStyle='#f5eee0';g.textAlign='center';g.font='italic 900 68px sans-serif';g.fillText(mustang?'M U S T A N G':['C I M A R R Ó N','S T E L L A','K I T S U N E'][id],256,73,492)
+  g.fillStyle='#f5eee0';g.textAlign='center';g.font='italic 900 68px sans-serif';g.fillText(data.name.split(' ')[0].toUpperCase().split('').join(' '),256,73,492)
  })
  const badge=new T.MeshBasicMaterial({map:emblem,alphaTest:.5})
  add(new T.PlaneGeometry(.507,.084),badge,0,.815,l+.072)
@@ -302,8 +370,10 @@ export function vehicle(model){
   if(mustang){
    const mark=tex(256,160,g=>{g.fillStyle='#f3e7ce';g.font='italic 900 66px sans-serif';g.textAlign='center';g.fillText('BOSS',128,72);g.fillText('429',128,139)})
    grid(10,14,(v,u)=>side(-.81-(u-.5)*s*.174,.64+(v-.5)*.122,s,.012),new T.MeshBasicMaterial({map:mark,side:T.DoubleSide,alphaTest:.44}))
-   box(s*(w-.022),.803,.89,.062,.189,.212,paint,.029).rotation.y=-s*.2
-   box(s*(w+.013),.806,.847,.026,.136,.125,dark,.012).rotation.y=-s*.2
+   const scoopSide=(f,u)=>side(.758+.318*f+.032*u,.787+.094*(2*u-1)*(1-.49*f),s,.005+.064*(1-f)**2*sin(pi*u)**.45)
+   grid(16,16,scoopSide,paint)
+   grid(6,16,(f,u)=>{const p=scoopSide(0,u);p[0]=mix(side(p[2],p[1],s)[0],p[0],f);return p},black)
+   trace(u=>scoopSide(0,u),.005,chrome)
    trace(f=>side(-.916+f*1.825,.307,s,.016),.014,chrome)
   }
   grid(28,24,(v,u)=>side(.022-(u-.5)*s*.47,.642+(v-.5)*.47,s,.005),decal)
