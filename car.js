@@ -334,6 +334,14 @@ export function vehicle(model){
    lip.renderOrder=2
   }
  }
+ // Road film on both lower valances, with clearance for the rear plate.
+ for(const side of [-1,1]){
+  const panel=grid(8,64,(v,u)=>{
+   const x=(u-.5)*(2*width(l)-.13)
+   return [x,.348+.095*v,side*(l+.031-.057*Math.abs(2*u-1)**8)]
+  },grime)
+  panel.renderOrder=2
+ }
  // Tire tread, bead rings, ventilated brake disc, wheel nuts and inset spokes.
  const sidewall=tex(512,512,g=>{
   g.translate(256,256);g.textAlign='center';g.font='900 23px sans-serif';g.fillStyle='#e6cf9f'
@@ -378,6 +386,20 @@ export function vehicle(model){
   }
   batch(tire)
  }
+ // Brake ducts, fasteners, and brushed exhaust surrounds.
+ for(const sign of [-1,1]){
+  const x=sign*(w-.351)
+  ring(x,.304,l+.139,.069,.004,steel)
+  for(const u of [-1,1])cyl(sign*.746,.487,l+.141,.009,.009,steel,'z',body,8).position.x+=u*.025
+  if(mustang){
+   for(let j=0;j<3;j++){
+    const z=.744+.053*j
+    trace(f=>side(z-.032*f,.498+.127*f,sign,.014),.009,dark,8)
+    trace(f=>side(z+.01-.032*f,.498+.127*f,sign,.016),.0035,chrome,8)
+   }
+   trace(f=>{const z=mix(.49,l-.045,f);return [sign*topWidth(z)*.91,bonnet(z,.91)+.003,z]},.0035,dark,32)
+  }
+ }
  if(model===4){
   for(const s of [-1,1]){
    curve([[s*.74,.3,-l-.16],[s*.72,.58,-l-.21],[s*.58,.64,-l-.21],[0,.64,-l-.21]],.037,steel)
@@ -419,5 +441,5 @@ export function vehicle(model){
  })
  const shadow=add(new T.PlaneGeometry(3.21,2*l+1.72),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}),0,.038,0,group)
  shadow.rotation.x=-pi/2
- return {group,body,wheels,tail,ax,lights,paint,glass,customize}
+ return {group,body,wheels,tail,ax,lights,paint,glass,customize,shadow,grime}
 }

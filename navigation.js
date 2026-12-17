@@ -12,13 +12,20 @@ export function navigation(renderer){
  const pos=new T.Vector3(),base=new T.Vector3()
  let last=-1,menuDrawn=false
  const materials=new Map()
- function load(world){
+ function load(world,id){
+  const palette=[
+   {bank:0xb67842},{bank:0xa97b58},{bank:0x6a7544},
+   {bank:0xb6d3ea,road:0xeaf5ff,cliff:0x6a7891,boulder:0x667888},
+   {bank:0x537751},{bank:0x263856,road:0x737d90}
+  ][id]
+  for(const m of group.children)if(m.isInstancedMesh)m.dispose()
   group.clear();last=-1;menuDrawn=false
   for(const m of world.group.children){
    const type=m.userData.kind
-   if(!type||!['road','bank','pine','boulder','cliff','cactus','water','ridge'].includes(type))continue
-   const color={road:0xcfa978,bank:0x73543b,pine:0x164d42,boulder:0x91674a,cliff:0x926041,cactus:0x4a7646,water:0x287384,ridge:0x855537}[type]
+   if(!type||!['road','bank','pine','boulder','cliff','cactus','water','ridge','blossom','building'].includes(type))continue
+   const color=palette[type]??{building:0xc18150,blossom:0xf399ba,road:0xcfa978,bank:0x73543b,pine:0x164d42,boulder:0x91674a,cliff:0x926041,cactus:0x4a7646,water:0x287384,ridge:0x855537}[type]
    if(!materials.has(type))materials.set(type,new T.MeshLambertMaterial({color,side:T.DoubleSide,flatShading:true}))
+   materials.get(type).color.set(color)
    let object
    if(m.isInstancedMesh){
     object=new T.InstancedMesh(m.geometry,materials.get(type),0)

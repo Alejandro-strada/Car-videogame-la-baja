@@ -41,15 +41,26 @@ export function forecast(t,d){
  let v=[0,0,0]; v[t.sky[i]]=1-m;v[t.sky[Math.min(4,i+1)]]+=m
  return {wet:v[1],dust:v[2],type:v.indexOf(Math.max(...v))}
 }
-export const initial=()=>({damage:0,gear:1,shift:0,air:0,lift:0,hit:0,d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
+const suspension=()=>({roll:0,rollRate:0,pitch:0,pitchRate:0,heave:0,heaveRate:0,airPitch:0,load:1})
+export const initial=()=>({...suspension(),dirt:0,damage:0,gear:1,shift:0,air:0,lift:0,hit:0,d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
 export function reset(s){
- Object.assign(s,{r:0,v:0,gear:1,shift:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+3})
+ Object.assign(s,{...suspension(),r:0,v:0,gear:1,shift:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+3})
 }
 // Velocities are resolved along the local tangent and across the track.
 // The body rotates faster than the velocity vector when the rear tires slide.
 export function step(s,t,c,input,h){
  const {gas,brake,hand,turn}=input,{wet,dust}=forecast(t,s.d)
- const grip=c.grip*(t.traction??1)*(1-.32*wet-.19*dust),off=Math.abs(s.r)>t.w-.45
+ const road=t.at(s.d),off=Math.abs(s.r)>t.w-.45
+ const shoulder=clamp((Math.abs(s.r)/t.w-.66)/.34)
+ const surface=(t.traction??1)*(1-.29*wet-.15*dust)*(1-.21*shoulder)
+ const grip=surface*c.grip*(off?.69:1)
+ const forwardSpeed=s.v*Math.cos(s.yaw-s.slip)
+ // Normal force varies with vertical curvature. A crest unloads the tires.
+ const slopeChange=(t.at(s.d+2).pitch-t.at(s.d-2).pitch)*.25
+ const normal=9.81*Math.cos(road.pitch)+forwardSpeed**2*slopeChange
+ const grounded=s.air<=0&&normal>=0
+ s.load=grounded?clamp(normal/9.81,.59,1.25):0
+ if(grounded)s.dirt=clamp(s.dirt+Math.abs(s.v)*h*(t.id===5?-.00019:.00029+wet*.00045+shoulder*.0004))
  s.off=off;s.time+=h
  s.steer=mix(s.steer,turn,1-Math.exp(-h*(turn?7:11)))
  const speed=Math.abs(s.v),sliding=hand&&speed>5,against=s.slip*s.steer<-.01
@@ -61,25 +72,27 @@ export function step(s,t,c,input,h){
   if(speed<[0,0,10,19,29,39][gear])s.gear--
   if(gear!==s.gear)s.shift=.19
  }
- const jump=(s.d%t.L)%610
- if(t.id!==5&&jump>=148&&jump<148+speed*h&&s.d%t.L<t.L-45&&speed>26&&!s.air)s.lift=speed*.061*(c.damping??1)
- s.lift-=9.81*h;s.air=Math.max(0,s.air+s.lift*h)
- if(!s.air)s.lift=0
- let drive=gas?c.acc*(1-(speed/c.max)**1.65):0
- drive*=gas*(s.shift>0?.21:1)*(1-s.damage*.12)
- if(brake) drive-=brake*(s.v>0?15*(c.braking??1)*(.7+.3*grip):5)
- if(gas&&s.v<0) drive+=7
- let drag=(.55+speed*.018+Number(off)*(.39*speed+2.8)+Number(hand)*6+Math.abs(s.slip)*speed*.21)
- s.v=clamp(s.v+drive*h,-9,c.max)
+ // Throttle, brake and lateral force share one traction budget.
+ const before=s.v,driveLimit=11.7*grip*s.load
+ const torque=c.acc*(1-(speed/c.max)**1.65)*(s.shift>0?.21:1)*(1-s.damage*.12)
+ const drive=gas*(s.v<0?12:torque)-brake*(s.v>0?10.5*(c.braking??1):5)
+ const longitudinal=clamp(drive,-driveLimit*.83*(c.braking??1),driveLimit)
+ const usage=longitudinal/Math.max(.01,driveLimit*(longitudinal<0?1.23:1.68))
+ const cornering=Math.sqrt(Math.max(.21,1-usage*usage))
+ const resistance=.37+speed*.012+speed*speed*.00024
+ const drag=grounded?resistance+shoulder*.85+Number(off)*(.31*speed+2.5)+Number(hand)*6+Math.abs(s.slip)*speed*.21:0
+ const hill=grounded?9.81*Math.sin(road.pitch)*Math.cos(s.yaw-s.slip):0
+ s.v=clamp(before+(longitudinal-hill)*h,-9,c.max)
+ if(!gas&&!brake&&speed<.05)s.v=0
+ if(brake&&before>0&&s.v<0)s.v=0
  s.v=Math.sign(s.v)*Math.max(0,Math.abs(s.v)-drag*h)
- // Lateral acceleration limits cornering at speed, independent of keyboard rate.
- const maxYaw=Math.min((1.52-.012*speed)*c.turn,18.8*grip/Math.max(speed,1))*clamp(speed/8)*(s.air>.04?.35:1)
+ const maxYaw=Math.min((1.52-.012*speed)*c.turn,19.4*grip*Math.sqrt(s.load)*cornering/Math.max(speed,1))*clamp(speed/8)
  // A tap breaks rear traction. It returns gradually, faster under countersteer.
  s.slide=sliding?Math.min(1,s.slide+h*9):Math.max(0,s.slide-h*(against?4.8:2.5)*grip)
  let steer=s.steer*maxYaw*Math.sign(s.v)*(1+s.slide*(.68+.8*(1-grip)+(c.motor==='L6'?.13:c.motor==='V4'?-.19:0)))
- s.rot=mix(s.rot,steer,1-Math.exp(-h*(against?12:8)))
+ if(grounded)s.rot=mix(s.rot,steer,1-Math.exp(-h*(against?12:8)))
  let inertia=mix(7.25,1.45,s.slide)*grip+(against?4.6:0)
- s.slip=clamp((s.slip+s.rot*h)*Math.exp(-inertia*h),-.91,.91)
+ s.slip=clamp((s.slip+s.rot*h)*Math.exp(-inertia*h*Number(grounded)),-.91,.91)
  if(speed<4)s.slip*=Math.exp(-9*h)
  let travel=s.yaw-s.slip
  let curve=wrap(t.at(s.d+2).a-t.at(s.d-2).a)/4
@@ -88,7 +101,27 @@ export function step(s,t,c,input,h){
  let next=clamp(s.d+dd,0,t.total??t.L),delta=wrap(t.at(next).a-t.at(s.d).a)
  // Mild correction when the steering is released for digital keyboard controls.
  s.yaw=wrap(s.yaw+s.rot*h-delta)
- if(!turn&&!hand&&Math.abs(s.yaw)<1.35)s.yaw*=Math.exp(-h*clamp(speed/12)*1.85)
+ if(grounded&&!turn&&!hand&&Math.abs(s.yaw)<1.35)s.yaw*=Math.exp(-h*clamp(speed/12)*1.85)
+ // Integrate height in world space until the tires meet the track again.
+ const ground=t.at(next)
+ if(!grounded){
+  if(!s.air){s.lift=forwardSpeed*Math.tan(road.pitch);s.airPitch=road.pitch}
+  s.air+=road.y-ground.y+s.lift*h-4.905*h*h
+  s.lift-=9.81*h
+  s.airPitch-=.22*h
+  if(s.air<=0){
+   s.heaveRate+=clamp(s.lift-forwardSpeed*Math.tan(ground.pitch),-6,0)*.23
+   s.air=0;s.lift=0
+  }
+ }
+ // Damped spring response to acceleration, cornering and landing impulses.
+ const damping=c.damping??1
+ const accel=clamp((s.v-before)/h,-15,12)
+ const lat=clamp(s.rot*s.v,-18,18)
+ s.pitchRate+=((accel*.0031-s.pitch)*118-17*s.pitchRate/damping)*h
+ s.rollRate+=((lat*.0028-s.roll)*105-15*s.rollRate/damping)*h
+ s.heaveRate+=(((1-s.load)*.028-s.heave)*155-15*s.heaveRate/damping)*h
+ s.pitch+=s.pitchRate*h;s.roll+=s.rollRate*h;s.heave+=s.heaveRate*h
  s.d=next
  if(Math.abs(s.r)>t.w+2.1){
   s.r=Math.sign(s.r)*(t.w+2.09);s.yaw=-Math.sign(s.r*s.v)*.12;s.slip=s.rot=s.slide=0;s.v*=.46;s.damage=clamp(s.damage+.18);s.hit=.5

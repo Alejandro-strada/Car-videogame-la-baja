@@ -33,9 +33,11 @@ export function tireSpray(scene){
  const pool=Array.from({length:capacity},()=>({pos:new T.Vector3(),vel:new T.Vector3(),life:0}))
  const pivot=new T.Object3D(),sand=new T.Color(0xe4b07d),mist=new T.Color(0xc6d3dd),color=new T.Color()
  const remainder=new Float32Array(8)
- let index=0
+ let index=0,stage=0
  function emit(slot,group,speed,wet,slip,dt){
-  if(speed<4)return
+  if(speed<4||stage===5&&wet<.08&&slip<.25)return
+  if(stage===3)wet=.45
+  if(stage===5)wet=1
   const force=clamp(speed/33+slip*.8)
   remainder[slot]+=dt*(5+speed*.5+slip*11)
   while(remainder[slot]>=1){
@@ -69,5 +71,9 @@ export function tireSpray(scene){
   if(n){height.needsUpdate=true;alpha.needsUpdate=true;cloud.instanceMatrix.needsUpdate=true;cloud.instanceColor.needsUpdate=true}
  }
  function clear(){cloud.count=0;remainder.fill(0);for(const p of pool)p.life=0}
- return {clear,emit,update}
+ function surface(id){
+  stage=id
+  sand.set(id===3?0xebf5ff:id===2?0x986349:id===4?0x998068:0xe4b07d)
+ }
+ return {clear,emit,update,surface}
 }

@@ -68,17 +68,19 @@ export function skyDome(){
  sky.renderOrder=-5;return {sky,uniforms,env,rot}
 }
 export function terrain(t){
+ const rivalLights={value:Array.from({length:7},()=>new T.Vector4())}
  let time={value:0},wet={value:0},lamps={value:new T.Vector4()},glow={value:0}
  const road=new T.MeshStandardMaterial({map:roadTex,side:T.DoubleSide,normalMap:normal,normalScale:new T.Vector2(.8,.8)})
  const earth=new T.MeshStandardMaterial({map:t.id===2||t.id===4?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.48,.48),color:[0xffd1a4,0xffe8c8,0xffcf90,0xffffff,0x7ea277,0x736769][t.id],side:T.DoubleSide})
  earth.color.multiplyScalar(1.77)
  if(t.id===3){earth.map=null;earth.color.set(0xcfdff4)}
  const dry=new T.Color([0xffdea4,0xffefca,0xffc99d,0xffffff,0xffecd3,0x66616b][t.id]).multiplyScalar(1.94),damp=new T.Color(0xc4a79a)
+ road.customProgramCacheKey=()=>"route-"+t.id
  road.onBeforeCompile=sh=>{
-  sh.uniforms.time=time;sh.uniforms.lampFrame=lamps;sh.uniforms.glow=glow
+  sh.uniforms.rivalLights=rivalLights;sh.uniforms.time=time;sh.uniforms.lampFrame=lamps;sh.uniforms.glow=glow
   sh.vertexShader='varying vec3 routePoint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n routePoint=position;')
   sh.uniforms.moisture=wet;sh.uniforms.sand={value:mud};sh.uniforms.verge={value:earth.map}
-  sh.fragmentShader='varying vec3 routePoint;uniform float time;uniform vec4 lampFrame;uniform float glow;uniform float moisture; uniform sampler2D sand,verge;\n'+sh.fragmentShader
+  sh.fragmentShader='varying vec3 routePoint;uniform float time;uniform vec4 rivalLights[7];uniform vec4 lampFrame;uniform float glow;uniform float moisture; uniform sampler2D sand,verge;\n'+sh.fragmentShader
    .replace('#include <map_fragment>',`
     vec2 q=vMapUv;
     // Break up repeating tiles with soil sampled in world coordinates.
@@ -96,14 +98,18 @@ export function terrain(t){
     float vergeWidth=abs(q.x-.5)+.027*sin(q.y*2.8)+.34*(macro.g-.11)+.21*(soil.g-.11);
     float roughEdge=smoothstep(.28,.49,vergeWidth);
     float tread=smoothstep(.25,.77,abs(sin(q.y*169.+abs(line)*32.)))*(1.-smoothstep(.002,.005,fwidth(q.y)));
+    // Pool in the wheel channels, with ragged edges where gravel breaks the surface.
     float pools=.5+.21*sin(q.y*12.2+sin(q.x*36.))+.16*sin(q.x*31.+q.y*19.)+.15*cos(q.y*8.7-q.x*14.3)+.09*cos(q.x*59.+q.y*43.);
-    float puddle=moisture*smoothstep(.49,.91,pools+.089*rut+(large.g-.118)*2.1);
+    float puddle=moisture*smoothstep(.56,.99,pools+.17*rut+(large.g-.118)*1.55+.58*(detail.g-.11)-roughEdge*.21);
     vec3 clay=mix(detail,soil,.22+.29*roughEdge)*clamp(.71+large.g*2.8,.7,1.34);
     clay*=clamp(.76+1.96*macro.g,.74,1.39);
     clay*=1.-rut*(.23+.067*grooves+.105*tread)-.37*puddle;
     clay*=1.+.105*smoothstep(.05,.12,abs(line))-.14*roughEdge;
     clay=mix(clay,texture2D(verge,q*vec2(1.9,2.1)).rgb,roughEdge*.83);
     ${t.id===3?'clay=vec3(.54,.63,.72)*(.68+detail.g*1.6-.22*rut);':t.id===5?'clay=vec3(.23+detail.g*.36)+vec3(2.8,2.2,.8)*step(abs(q.x-.5),.006)*step(.45,fract(q.y*3.));':''}
+    float grit=smoothstep(.105,.21,detail.r+soil.r*.19);
+    clay*=1.+(grit-.48)*.25*(1.-puddle);
+    ${t.id===5?'clay+=vec3(.9)*smoothstep(.457,.461,abs(q.x-.5))*(1.-smoothstep(.468,.471,abs(q.x-.5)));':''}
     diffuseColor.rgb*=clay;
    `)
    .replace('#include <roughnessmap_fragment>',`
@@ -133,10 +139,27 @@ export function terrain(t){
     float beams=smoothstep(1.2,3.3,-longitudinal)*exp(-abs(longitudinal+4.)*.11)*exp(-.83*abs(across-.82));
     outgoingLight+=vec3(1.,.021,.004)*glow*lightTrail*(.17+1.83*puddle)*moisture;
     outgoingLight+=vec3(.82,.59,.28)*beams*(.035+.26*moisture)*(.74+detail.r);
+    ${t.id===5?`
+    float post=round((vMapUv.y*16.-16.)/31.);
+    vec2 field=vec2((vMapUv.x-.5)*16.-(mod(post,2.)*2.-1.)*7.25,vMapUv.y*16.-16.-post*31.);
+    outgoingLight+=vec3(1.,.56,.2)*.44*exp(-dot(field,field)*.041)*(.37+grit*.26);
+    `:''}
+    if(moisture>.04){
+     float reflected=0.;
+     for(int i=0;i<7;i++){
+      vec4 lamp=rivalLights[i];
+      vec2 delta=routePoint.xz-lamp.xy;
+      float behind=dot(delta,lamp.zw);
+      if(behind<1.8||behind>10.)continue;
+      float side=abs(dot(delta,vec2(-lamp.w,lamp.z)));
+      reflected+=exp(-abs(side-.58)*5.-(behind-1.8)*.57);
+     }
+     outgoingLight+=vec3(1.,.034,.012)*reflected*moisture*(.22+2.3*puddle)*(.52+grit);
+    }
     #include <opaque_fragment>
    `)
  }
- return {time,road,earth,dry,mud:damp,wet,lamps,glow}
+ return {rivalLights,time,road,earth,dry,mud:damp,wet,lamps,glow}
 }
 export function stoneMaterial(){
  const m=new T.MeshStandardMaterial({map:rockTex,normalMap:rockN,normalScale:new T.Vector2(.83,.83),roughness:.91,side:T.DoubleSide})

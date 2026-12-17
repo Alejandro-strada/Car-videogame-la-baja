@@ -6,7 +6,7 @@ import {terrain,stoneMaterial} from './materials.js'
 import {cliff,cactus,cactusMat,vegetation} from './nature.js'
 export function environment(t){
  const group=new T.Group(),R=rng(t.seed),coast=t.id===1,pine=t.id>=2
- const {time,earth,road,dry,mud,wet,lamps,glow}=terrain(t)
+ const {rivalLights,time,earth,road,dry,mud,wet,lamps,glow}=terrain(t)
  function add(geo,m,x=0,y=0,z=0,a=0){
   let o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.y=-a;o.receiveShadow=true;group.add(o);return o
  }
@@ -78,7 +78,7 @@ export function environment(t){
  const shapes={post:new T.BoxGeometry(),block:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(1,0),boulder:cliff(11),cliff:cliff(27),trunk:new T.CylinderGeometry(.58,1,1,9),cactus:cactus()}
  shapes.blossom=new T.DodecahedronGeometry(1,1)
  shapes.building=shapes.block;shapes.light=shapes.block
- const finishes={light:new T.MeshBasicMaterial({color:0xffe3ab}),boulder:stoneMaterial(),cliff:stoneMaterial(),cactus:cactusMat()}
+ const finishes={snow:new T.MeshStandardMaterial({color:0xd8e7f9,roughness:.82}),light:new T.MeshBasicMaterial({color:0xffe3ab}),boulder:stoneMaterial(),cliff:stoneMaterial(),cactus:cactusMat()}
  for(let k of ['pine','grass','bush','blossom']){
   const item=vegetation(k);shapes[k]=item.geo;finishes[k]=item.mat
  }
@@ -93,13 +93,47 @@ export function environment(t){
    let list=batches[key]??(batches[key]=[]);list.push([new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,-a,b,'YXZ')),new T.Vector3(w,h,d)),new T.Color(color).multiplyScalar(.72+R()*.35)])
  }
  if(t.id===5){
+  const stucco=tex(512,512,g=>{
+   const grain=rng(413)
+   g.fillStyle='#c9bba5';g.fillRect(0,0,512,512)
+   for(let i=0;i<44000;i++){
+    g.fillStyle=grain()>.48?'#54341224':'#fffdea31'
+    g.fillRect(512*grain(),512*grain(),1+grain()*4,1+grain()*3)
+   }
+   g.fillStyle='#5a4338';g.fillRect(0,455,512,57)
+   for(let j=0;j<4;j++){
+    g.fillStyle='#8f7459';g.fillRect(0,455+j*14,512,1)
+    for(let k=0;k<10;k++)g.fillRect(k*55-(j%2)*27,455+j*14,1,14)
+   }
+  })
+  finishes.building=new T.MeshStandardMaterial({map:stucco,roughness:.88})
+  const pane=tex(128,192,g=>{
+   const glow=g.createLinearGradient(0,0,0,192)
+   glow.addColorStop(0,'#ac541a');glow.addColorStop(.45,'#fff6cc');glow.addColorStop(1,'#b5723e')
+   g.fillStyle=glow;g.fillRect(0,0,128,192)
+   g.strokeStyle='#27180e';g.lineWidth=12;g.strokeRect(0,0,128,192)
+   g.fillStyle='#3a291e';g.fillRect(60,0,8,192);g.fillRect(0,69,128,7)
+  })
+  shapes.pane=shapes.block
+  finishes.pane=new T.MeshBasicMaterial({map:pane})
+  const tones=[0xb98d62,0xe2a661,0xd6ba8c,0xc5765a,0xf3d7b9]
   for(let d=0;d<t.L;d+=19)for(let sign of [-1,1]){
    const p=t.at(d,sign*(t.w+6)),h=6+R()*9
-   put('building',0xc58659,p.x,p.y+h*.46,p.z,8,h,13,p.a)
+   put('building',tones[Math.floor(d/19)%5],p.x,p.y+h*.46,p.z,8,h,13,p.a)
    put('building',0x5f3226,p.x,p.y+h*.96,p.z,8.6,.65,13.4,p.a)
+   function facade(j,y,w,height,depth,color,type='rail'){
+    const u=-sign*(4+w*.35)
+    put(type,color,p.x+u*Math.cos(p.a)-j*2.3*Math.sin(p.a),p.y+y,p.z+u*Math.sin(p.a)+j*2.3*Math.cos(p.a),w,height,depth,p.a)
+   }
+   facade(0,1.26,.18,2.65,1.44,0x39231c)
+   facade(0,2.64,.64,.16,1.91,0xecd399)
+   for(let y=3.25;y<h-1;y+=3)facade(0,y,.24,.145,13.18,0xe3c7a0)
    for(let j=-2;j<=2;j++)for(let y=2;y<h-1;y+=3){
+    if(j===0&&y===2)continue
     if(R()<.25)continue
-    put('light',0xffec9b,p.x-sign*4*Math.cos(p.a)-j*2.3*Math.sin(p.a),p.y+y,p.z-sign*4*Math.sin(p.a)+j*2.3*Math.cos(p.a),.15,1.25,.91,p.a)
+    facade(j,y,.15,1.48,1.01,0xffecc2,'pane')
+    facade(j,y-.79,.35,.13,1.28,0xeadbbd)
+    for(const k of [-1,1])facade(j+k*.319,y,.12,1.51,.36,0x294437)
    }
   }
   for(let d=110;d<204;d+=4){
@@ -112,12 +146,56 @@ export function environment(t){
    }
   }
  }
+ // Route landmarks use separate instance batches, culled by distance.
+ shapes.rail=shapes.block
+ if(coast){
+  for(let d=0;d<t.L;d+=5){
+   const side=-t.w-2.75,q=t.at(d,side),r=t.at(d+5,side)
+   if(Math.cos(q.a)<.16)continue
+   put('rail',0x82664a,q.x,q.y+.32,q.z,.21,1.65,.2,q.a)
+   put('rail',0xffefe0,q.x,q.y+1.04,q.z,.22,.16,.21,q.a)
+   const a=Math.atan2(r.x-q.x,q.z-r.z),len=Math.hypot(q.x-r.x,q.z-r.z)
+   for(const y of [.43,.89]){
+    put('rail',0x928470,(q.x+r.x)/2,(q.y+r.y)/2+y,(q.z+r.z)/2,.06,.068,len+.1,a)
+    const m=batches.rail.at(-1)[0]
+    m.elements[9]=q.y-r.y
+   }
+  }
+ }
+ if(t.id===4){
+  for(const d of [88,t.L*.37,t.L*.69]){
+   const q=t.at(d)
+   for(const sign of [-1,1]){
+    const p=t.at(d,sign*(t.w+2.3))
+    put('rail',0xc43719,p.x,p.y+4,p.z,.68,8,.68,p.a)
+    put('rail',0x26201f,p.x,p.y+.61,p.z,.86,1.34,.86,p.a)
+   }
+   for(const [y,size,color] of [[6,21,0xb62812],[8,24,0xda311b],[8.47,25,0x30201b]])
+    put('rail',color,q.x,q.y+y,q.z,size,.54,.95,q.a)
+   put('rail',0x39221c,q.x,q.y+7,q.z,1.47,1.79,.42,q.a)
+  }
+ }
+ if(t.id===5)for(let d=16;d<t.L;d+=31){
+  if(d>101&&d<215)continue
+  const sign=d%2?1:-1,q=t.at(d,sign*(t.w+1.18))
+  put('rail',0x393635,q.x,q.y+2.9,q.z,.12,5.8,.12,q.a)
+  put('rail',0x474544,q.x-sign*Math.cos(q.a),q.y+5.79,q.z-sign*Math.sin(q.a),2.1,.12,.13,q.a)
+  put('light',0xffe19a,q.x-1.9*sign*Math.cos(q.a),q.y+5.68,q.z-1.9*sign*Math.sin(q.a),.83,.13,.43,q.a)
+ }
+ if(t.id===3){
+  shapes.snow=new T.SphereGeometry(1,10,6)
+  const flake=rng(292)
+  for(let d=0;d<t.L;d+=4)for(const sign of [-1,1]){
+   const p=t.at(d,sign*(t.w+2.35+flake()*.9))
+   put('snow',0xe5f1ff,p.x,p.y-.32,p.z,1.8+flake()*.62,.6+flake()*.84,3.8+flake(),p.a)
+  }
+ }
  // Wind-cut spurs follow the same crest at different elevations.
  // Keep their random stream separate from the roadside objects.
  const ridges=rng(371+t.id),steps=19
  for(let row=0;row<3;row++){
   const pos=[],idx=[],uv=[],col=[],n=960
-  const rockColor=new T.Color(pine?0xafa79d:coast?0xf1c8a3:0xffae79)
+  const rockColor=new T.Color(t.id===3?0xcde3ff:pine?0xafa79d:coast?0xf1c8a3:0xffae79)
   const count=8+row*3
   const peaks=Array.from({length:count},(_,k)=>({
    angle:TAU*(k+.25+ridges()*.52)/count,span:.09+ridges()*.23,height:42+ridges()*107
@@ -137,7 +215,8 @@ export function environment(t){
     pos.push(291+Math.cos(a)*r,y,Math.sin(a)*r-83)
     uv.push(i/10+f*.29,y/57)
     const strata=.82+.13*Math.sin(y*.27+phase*7)+.07*Math.cos(y*.61+phase*19)
-    col.push(...rockColor.clone().multiplyScalar(strata*(1.46-.66*ravine+.4*f)).toArray())
+    const snowline=t.id===3?clamp((f-.41-.11*Math.sin(phase*27))*4):0
+    col.push(...rockColor.clone().multiplyScalar(strata*(1.46-.66*ravine+.4*f)*(1+snowline*4)).toArray())
     if(i&&j)idx.push(k-steps-2,k-steps-1,k,k-steps-2,k,k-1)
    }
   }
@@ -272,9 +351,9 @@ export function environment(t){
     chunk.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);if(type==='post')posts[i>>1].parts.push([mesh,i,matrix])})
     mesh.castShadow=type!=='grass'&&type!=='stone';mesh.receiveShadow=true
     mesh.computeBoundingSphere();mesh.userData.kind=type
-    mesh.userData.range=({building:320,light:330,blossom:185,grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
+    mesh.userData.range=({snow:180,pane:320,rail:265,building:320,light:330,blossom:185,grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
     group.add(mesh)
    }
  }
- return {time,water,group,road,dry,mud,wet,lamps,glow,posts,edge:t.w}
+ return {rivalLights,time,water,group,road,dry,mud,wet,lamps,glow,posts,edge:t.w}
 }

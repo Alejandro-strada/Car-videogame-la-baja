@@ -1,0 +1,54 @@
+import * as T from 'three'
+
+// Sample the landscape in the clear coat without changing the diffuse HDR lighting.
+// Update one side per capture to avoid rendering six extra views per frame.
+export function reflections(renderer,scene){
+ const cube=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const probe=new T.CubeCamera(.26,1900,cube)
+ const strength={value:0}
+ let face=0,last=-1,key=''
+ function coat(material,glass){
+  if(material.userData.reflective)return
+  material.userData.reflective=true
+  material.customProgramCacheKey=()=>glass?'rally-glass':'rally-coat'
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.localScene={value:cube.texture}
+   shader.uniforms.reflectivityScale=strength
+   shader.fragmentShader='uniform samplerCube localScene; uniform float reflectivityScale;\n'+shader.fragmentShader
+    .replace('#include <opaque_fragment>',`
+     vec3 eye=normalize(vViewPosition);
+     vec3 dir=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+     float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+     vec3 landscape=textureLod(localScene,dir,${glass?'1.15':'1.95'}).rgb;
+     outgoingLight=mix(outgoingLight,min(landscape,vec3(4.)),reflectivityScale*(${glass?'.22+.36*grazing':'.045+.23*grazing'}));
+     #include <opaque_fragment>
+    `)
+  }
+  material.needsUpdate=true
+ }
+ return function update(car,stage,show,podium,quality,clock,cockpit){
+  coat(car.paint,false);coat(car.glass,true)
+  strength.value=cockpit?0:show?1:[0,0,.73,.98][quality]
+  const next=stage+':'+show+':'+podium+':'+quality
+  if(!strength.value||next===key&&(show||clock-last<(quality===3?.026:.057)))return
+  const shadows=renderer.shadowMap.autoUpdate
+  renderer.shadowMap.autoUpdate=false
+  car.group.visible=false
+  probe.position.copy(car.group.position);probe.position.y+=1.09
+  try{
+   if(next!==key){
+    probe.update(renderer,scene);key=next;face=0
+   }else{
+    probe.updateMatrixWorld()
+    renderer.setRenderTarget(cube,face)
+    renderer.render(scene,probe.children[face])
+    face=(face+1)%6
+   }
+   last=clock
+  }finally{
+   renderer.setRenderTarget(null)
+   renderer.shadowMap.autoUpdate=shadows
+   car.group.visible=true
+  }
+ }
+}

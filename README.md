@@ -16,7 +16,13 @@ El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidens
 
 El mapa muestra el relieve del circuito y la posición de los pilotos. En carrera puedes ver el nombre de cada rival sobre su coche. Al terminar, la cámara presenta el coche ganador junto a tus resultados.
 
-## Temporada 2.5
+## Versión 2.6
+
+El relieve y la velocidad determinan los saltos. La suspensión responde al aterrizar, frenar y girar. La lluvia y la nieve alargan la frenada. Frena antes de entrar a una curva para reservar agarre para la dirección.
+
+En calidad Alta o Ultra la pintura y los cristales reflejan el entorno en movimiento. Baja y Media conservan los reflejos locales en el garaje y el podio. Los efectos de polvo, barro y nieve cambian según la superficie.
+
+## Campeonato y garaje
 
 El campeonato recorre Los Cardones, Costa Brava, Sierra Roja, Alpes Blancos, Monte Sakura y Ruta Nocturna. Arranca en Los Cardones. Suma puntos por posición durante seis etapas en una sesión. Volver a selección deja el campeonato. La clasificación de cada etapa simula el trayecto restante de los rivales tras tu llegada.
 
@@ -51,6 +57,8 @@ La compilación regenera `index.html`. Edita los archivos fuente para conservar 
 - car.js contiene las carrocerías, llantas y accesorios.
 - world.js crea el paisaje, las señales y la terracería.
 - navigation.js dibuja el mapa 3D y los nombres de los pilotos.
+- dynamics-test.mjs comprueba frenadas, curvas, pendientes, saltos y aterrizajes.
+- reflections.js actualiza los reflejos de la carrocería.
 - render.js gestiona las cámaras, la iluminación y la lluvia en Three.js.
 - spray.js dibuja el polvo y las salpicaduras de los cuatro coches.
 - game.js contiene los controles, audio, cronómetro y récords.

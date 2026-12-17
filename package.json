@@ -1,10 +1,10 @@
 {
   "name": "baja-salvaje",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Rally de clásicos con rivales y contrarreloj",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs && node race-test.mjs && node progress-test.mjs"
+    "test": "node test.mjs && node race-test.mjs && node progress-test.mjs && node dynamics-test.mjs"
   },
   "keywords": [],
   "author": "",

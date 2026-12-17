@@ -13,13 +13,14 @@ export function advance(t,s,bots,level,h){
  for(const b of bots){
   if(b.done)continue
   const car=cars[b.id],w=forecast(t,b.d),i=b.i
-  const dir=t.at(b.d).a,curve=wrap(t.at(b.d+19).a-dir)/19
+  const point=t.at(b.d),dir=point.a,curve=wrap(t.at(b.d+19).a-dir)/19
   const next=wrap(t.at(b.d+44).a-t.at(b.d+19).a)/25
   const bend=Math.max(Math.abs(curve),Math.abs(next)*.81)
   const style=[1.02,.992,1.01,.95,.98,1.015,.97][i]
   const mistake=Math.max(0,Math.sin(b.d*.007+i*2.4)-.91)*[3,2,1,.4][level]
   const top=[30,37.8,43,48][level]*(style-mistake+.024*Math.sin(b.d*.012+i*4))
-  let target=Math.min(top,Math.sqrt((t.traction??1)*[7.8,12.6,15.7,18.2][level]/Math.max(.001,bend)))* (1-w.wet*.079-w.dust*.043)
+  const crest=clamp((point.pitch-t.at(b.d+15).pitch)*3)
+  let target=Math.min(top,Math.sqrt((t.traction??1)*[6.9,10.9,14.7,17.9][level]/Math.max(.001,bend)))* (1-w.wet*.155-w.dust*.09-crest*.23)
   let lane=[-4.15,1.48,4.12,-4.25,-1.45,1.5,4.19][i]+Math.sin(b.d*.016+i)*.32+clamp(curve*38,-1,1)*.75
   let gap=s.d-b.d
   if(gap< -8&&gap> -30&&i%2===0)lane+=clamp(s.r-lane,-1.7,1.7)
@@ -46,7 +47,7 @@ export function advance(t,s,bots,level,h){
   b.r=clamp(b.r+dr*h,-t.w+1.06,t.w-1.06)
   b.yaw=Math.atan2(dr,Math.max(5,b.v))
   b.braking=target<b.v-1
-  b.v+=clamp(target-b.v,-13*h,car.acc*[.73,.96,1.07,1.16][level]*style*h)
+  b.v+=clamp(target-b.v,-13*h,car.acc*[.73,.96,1.07,1.16][level]*style*h-9.81*Math.sin(point.pitch)*h)
   for(const o of bots)if(o!==b&&!o.done&&o.d>b.d&&o.d-b.d<5&&Math.abs(o.r-b.r)<2)b.v=Math.min(b.v,o.v)
   b.time+=h
   b.d=Math.min(t.total??t.L,b.d+h*b.v/clamp(1-b.r*curve,.81,1.21))

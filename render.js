@@ -1,3 +1,4 @@
+import {reflections} from './reflections.js'
 import {navigation,names} from './navigation.js'
 import {raceView} from './rivals.js'
 import * as T from 'three'
@@ -9,9 +10,7 @@ import {rng,TAU,mix,wrap,clamp} from './sim.mjs'
 export function createView(canvas,rain,quality=2){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,1800)
- const cube=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
- const probe=new T.CubeCamera(.23,1900,cube)
- let reflectionKey=''
+ const reflect=reflections(renderer,scene)
  const rivals=raceView(scene),nav=navigation(renderer)
  const sun=new T.DirectionalLight(0xffdfad,2.4),ambient=new T.HemisphereLight(0xfff4ea,0xec9b66,1.64)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -25,7 +24,7 @@ export function createView(canvas,rain,quality=2){
  scene.environment=env;scene.environmentRotation.y=rot
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
  const spray=tireSpray(scene)
- // Keep a bounded ring of tire impressions, shared by all three cameras.
+ // Keep a bounded ring of tire impressions, shared by all cameras.
  const marks=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(24000*18),3)
  positions.setUsage(T.DynamicDrawUsage);marks.setAttribute('position',positions)
  const trails=new T.Mesh(marks,new T.MeshBasicMaterial({color:0x361801,transparent:true,opacity:.43,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4}))
@@ -61,7 +60,7 @@ export function createView(canvas,rain,quality=2){
      world.group.traverse(o=>{if(o.isMesh){objects.add(o.geometry);objects.add(o.material);if(o.material.map&&!o.material.map.userData.shared)objects.add(o.material.map);if(o.isInstancedMesh)o.dispose()}})
      objects.forEach(o=>o.dispose())
     }
-    t=track;world=environment(t);scene.add(world.group);nav.load(world)
+    t=track;spray.surface(t.id);trails.material.color.set(t.id===3?0x758caa:0x361801);world=environment(t);scene.add(world.group);nav.load(world,t.id)
    }
    if(current!==id){
     if(car)scene.remove(car.group)
@@ -83,7 +82,7 @@ export function createView(canvas,rain,quality=2){
    sun.shadow.map?.dispose();sun.shadow.map=null
    sun.shadow.mapSize.set(pixels,pixels)
   }
-  reflectionKey='';resize()
+  resize()
  }
  setQuality(quality);window.addEventListener('resize',resize)
  const g=rain.getContext('2d'),blue=new T.Color(0xc0cfda),gold=new T.Color(0xeab379),day=new T.Color(0xe6bd9b)
@@ -95,13 +94,19 @@ export function createView(canvas,rain,quality=2){
   const podium=finale>=0
   rivals.draw(t,bots,s,dt,spray,wet)
   clock+=dt
-  const speed=Math.abs(s.v),p=t.at(show?(podium?12:74):s.d,show?0:s.r),a=p.a+(show?0:s.yaw),v=show?0:speed
+  const speed=Math.abs(s.v),p=t.at(show?(podium?12:[34,67,78,48,58,62][t.id]):s.d,show?0:s.r),a=p.a+(show?0:s.yaw),v=show?0:speed
   const side=new T.Vector3(Math.cos(a),0,Math.sin(a)),forward=new T.Vector3(Math.sin(a),0,-Math.cos(a))
   car.group.position.set(p.x,p.y+.016+s.air,p.z)
-  car.group.rotation.set(p.pitch*Math.cos(s.yaw),-a,-p.pitch*Math.sin(s.yaw),'YXZ')
-  car.body.rotation.z=show?0:mix(car.body.rotation.z,s.rot*.027,1-Math.exp(-dt*7))
-  car.body.rotation.x=show?0:mix(car.body.rotation.x,(brake&&v>2?-.013:0)+clamp(s.lift,-3,3)*.017,1-Math.exp(-dt*6))
-  car.body.position.y=0
+  const incline=s.air>0?s.airPitch:p.pitch
+  car.group.rotation.set(incline*Math.cos(s.yaw),-a,-incline*Math.sin(s.yaw),'YXZ')
+  car.body.rotation.z=show?0:s.roll
+  car.body.rotation.x=show?0:s.pitch
+  car.body.position.y=show?0:s.heave
+  car.shadow.visible=s.air<.12
+  car.shadow.position.y=.038-s.air
+  car.shadow.material.opacity=1-clamp(s.air*.68)
+  car.grime.opacity=show?(podium?.87:.36):.12+.87*s.dirt
+  car.grime.color.set(t.id===3?0xe0edff:wet>.4?0x8c6547:0xffffff)
   car.body.scale.z=1-s.damage*.026
   car.paint.roughness=.23+s.damage*.36
   car.tail.emissiveIntensity=brake?6.6:1.32+wet*.73
@@ -111,7 +116,8 @@ export function createView(canvas,rain,quality=2){
    light.material.opacity=light.userData.front?.83:brake?.82:.32+wet*.15
   }
   for(let {hub,tire,front} of car.wheels){
-    const bump=show?0:Math.sin((s.d+hub.position.z)*2+hub.position.x)*.018*clamp(speed/18)
+    const offset=-hub.position.z*Math.cos(s.yaw)+hub.position.x*Math.sin(s.yaw)
+    const bump=show||s.air?0:clamp(t.at(s.d+offset).y-p.y-offset*Math.tan(p.pitch),-.044,.044)
     hub.position.y=(current===3?.404:.382)+bump-.035*clamp(s.air*5)
     if(front)hub.rotation.y=show?-.25:-s.steer*.36
     tire.rotation.x-=s.v*dt/.39
@@ -135,10 +141,11 @@ export function createView(canvas,rain,quality=2){
    follow+=wrap(target-follow)*(1-Math.exp(-dt*8.7))
    let near=view===1,far=view===2,dist=near?-.93:far?9.3:6.75,ht=near?1.345:far?4.4:2.62
    let dir=near?a-s.slip*.18:follow
-   camera.position.copy(focus).add(new T.Vector3(-Math.sin(dir)*dist,ht-dist*p.pitch*Math.cos(dir-p.a),Math.cos(dir)*dist))
+   const grade=(t.at(s.d+8).y-t.at(s.d-6).y)/14
+   camera.position.copy(focus).add(new T.Vector3(-Math.sin(dir)*dist,ht-dist*grade*Math.cos(dir-p.a),Math.cos(dir)*dist))
    
    let aim=near?18:11
-   focus.add(new T.Vector3(Math.sin(dir)*aim,(near?.32:far?-.33:.29)+aim*p.pitch*Math.cos(dir-p.a),-Math.cos(dir)*aim))
+   focus.add(new T.Vector3(Math.sin(dir)*aim,(near?.32:far?-.33:.29)+aim*grade*Math.cos(dir-p.a),-Math.cos(dir)*aim))
    camera.fov=(near?68:far?59:54)+clamp(speed/50)*9
    camera.lookAt(focus)
    bank=mix(bank,-.019*s.rot,1-Math.exp(-dt*5))
@@ -168,6 +175,13 @@ export function createView(canvas,rain,quality=2){
   sun.color.set(0xffdfa9).lerp(evening,dusk)
   sun.intensity=(podium?5.2:4.11)-wet*3.35-dust*2.38;ambient.intensity=.62+wet*.41
   scene.environmentIntensity=1.45-.82*wet-.63*dust
+  const lamp=world.rivalLights.value
+  for(let i=0;i<lamp.length;i++){
+   const b=bots[i]
+   if(!b||b.done||Math.abs(s.d-b.d)>90){lamp[i].set(0,0,0,0);continue}
+   const q=t.at(b.d,b.r)
+   lamp[i].set(q.x,q.z,-Math.sin(q.a+b.yaw),Math.cos(q.a+b.yaw))
+  }
   world.wet.value=t.id===3?.04:wet
   world.lamps.value.set(p.x,p.z,-Math.sin(a),Math.cos(a));world.glow.value=brake?1.47:.52
   for(const m of world.group.children)if(m.userData.range)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+m.userData.range*[.53,.76,1,1.24][quality]
@@ -182,21 +196,13 @@ export function createView(canvas,rain,quality=2){
   beams.position.copy(car.group.position).addScaledVector(forward,2.3);beams.position.y+=.83
   beams.target.position.copy(car.group.position).addScaledVector(forward,29);beams.target.position.y+=p.pitch*29-.8
   world.road.color.copy(world.dry).lerp(world.mud,t.id===3?0:wet);world.road.roughness=.93-.73*wet
-  if(!show)tracks(s,p,a)
+  if(!show&&!s.air)tracks(s,p,a)
+  else last=null
   if(!show){
-   spray.emit(0,car.group,s.v,wet,Math.abs(s.slip)+Number(s.off)*.4,dt)
+   if(!s.air)spray.emit(0,car.group,s.v,wet,Math.abs(s.slip)+Number(s.off)*.4,dt)
    spray.update(camera,dt)
   }
-  const key=t.id+':'+podium
-  if(show&&reflectionKey!==key){
-   car.group.visible=false
-   probe.position.copy(car.group.position);probe.position.y+=1.07
-   probe.update(renderer,scene);car.group.visible=true;reflectionKey=key
-  }
-  for(const m of [car.glass]){
-   const local=show?cube.texture:null
-   if(m.envMap!==local){m.envMap=local;m.envMapIntensity=1.22;m.needsUpdate=true}
-  }
+  reflect(car,t.id,show,podium,quality,clock,!show&&view===3)
   if(!podium)nav.draw(t,s,bots,show,clock)
   renderer.render(scene,camera)
   g.clearRect(0,0,rain.width,rain.height)
