@@ -61,8 +61,38 @@ export function horizon(id,layer,mobile=false){
 
 export function landmarks(id,put,shapes,finishes){
  const random=rng(662+id)
+ shapes.mesa=new T.CylinderGeometry(.72,1,1,9)
+ shapes.dome=new T.SphereGeometry(1,16,12,0,TAU,0,Math.PI*.55)
+ shapes.sail=new T.ConeGeometry(1,1,3)
+ finishes.mesa=finishes.cliff
+ finishes.dome=new T.MeshStandardMaterial({color:0xf4f7fb,roughness:.28,metalness:.18})
+ finishes.sail=new T.MeshLambertMaterial()
+ if(id===0){
+  // Desert mesas, stone arches, radio relay masts and distant Baja ranch silos.
+  for(let j=0;j<14;j++){
+   const a=TAU*(j+random()*.6)/14,r=445+random()*135,h=26+random()*38,w=24+random()*32
+   const x=291+r*Math.cos(a),z=-83+r*Math.sin(a)
+   put('mesa',0xd88e5d,x,h*.38-14,z,w,h,w*.82,random()*TAU)
+   if(j%4===0){
+    put('cliff',0xc97b4c,x+w*.55,h*.28-10,z,w*.35,h*.65,w*.35,a)
+    put('block',0x46484b,x,h*.88-10,z,.9,24,.9)
+    put('light',0xff3b1f,x,h*.88+2,z,1.2,1.2,1.2)
+   }
+  }
+  for(const [x,z] of [[520,-340],[75,215]]){
+   put('block',0x8d7660,x,-12,z,16,12,24,.4)
+   put('mesa',0xc8c3ba,x+14,-9,z+8,4.2,18,4.2)
+   put('mesa',0xc8c3ba,x+23,-10,z+6,3.8,15,3.8)
+   put('block',0x5e5852,x-13,-6,z-10,1.2,22,1.2)
+   put('light',0xffd38a,x-8,-14,z+12,1.6,1.6,1.6)
+  }
+  for(let i=0;i<56;i++){
+   const a=TAU*random(),r=360+random()*160,h=4.5+random()*5
+   put('cactus',random()<.5?0x8ea378:0xb9c38f,291+r*Math.cos(a),-23+h*.4, -83+r*Math.sin(a),h,h,h,random()*TAU)
+  }
+ }
  if(id===1){
-  // Pacific lighthouse on an offshore breakwater.
+  // Pacific lighthouse, breakwater pier, coastal villas and offshore sailboats.
   shapes.beacon=new T.CylinderGeometry(.77,1,1,24)
   shapes.cap=new T.ConeGeometry(1,1,24)
   finishes.beacon=new T.MeshLambertMaterial()
@@ -73,6 +103,69 @@ export function landmarks(id,put,shapes,finishes){
   put('light',0xffeb9c,x,26,z,4.1,3.7,4.1)
   put('cap',0x932b20,x,30,z,4.2,3.6,4.2)
   put('rail',0x253039,x,33,z,.22,5,.22)
+  for(const [bx,bz,ang] of [[-185,-280,.4],[-260,-50,.9],[-220,170,-.3],[-340,-420,.2]]){
+   put('block',0xf4efe6,bx,-8.8,bz,4.2,2.2,14,ang)
+   put('sail',0xfffbf2,bx,-1.5,bz,2.8,13,5.5,ang)
+  }
+  for(let j=0;j<16;j++){
+   const a=-.8+j*.11,r=540+random()*65,vx=291+r*Math.cos(a),vz=-83+r*Math.sin(a)
+   put('block',0xf6ead7,vx,18+random()*14,vz,12,8,10,a)
+   put('cap',0xb84a32,vx,24+random()*14,vz,8.5,4,8.5)
+  }
+ }
+ if(id===2){
+  // Mountain astronomical observatory domes and distant pine forest belt.
+  for(const [ox,oy,oz,s] of [[560,115,-490,1],[620,124,-430,.75],[490,108,-530,.65]]){
+   put('mesa',0xdfe4ea,ox,oy,oz,14*s,16*s,14*s)
+   put('dome',0xffffff,ox,oy+8*s,oz,12*s,12*s,12*s)
+   put('light',0xffe39c,ox-10*s,oy-4*s,oz+10*s,2.2,2.2,2.2)
+  }
+  for(let i=0;i<72;i++){
+   const a=TAU*random(),r=470+random()*140,h=12+random()*11
+   put('pine',0x728a6b,291+r*Math.cos(a),8+h*.45,-83+r*Math.sin(a),h*.6,h,h*.6,random()*TAU)
+  }
+ }
+ if(id===3){
+  // Alpine chalets with glowing windows, cable-car pylons and snowy pines.
+  shapes.spire=new T.ConeGeometry(1,1,4)
+  shapes.window=shapes.block
+  finishes.window=new T.MeshBasicMaterial()
+  for(let j=0;j<18;j++){
+   const a=TAU*j/18+random()*.18,r=490+random()*110,x=291+r*Math.cos(a),z=-83+r*Math.sin(a),y=18+random()*28
+   put('block',0x7a573f,x,y,z,14,9,11,a)
+   put('spire',0xf2f7ff,x,y+7.5,z,11,7,11,a+.785)
+   put('window',0xffd384,x-6.5*Math.cos(a),y+1,z-6.5*Math.sin(a),1.5,3,4,a)
+  }
+  for(let k=0;k<5;k++){
+   const r=390+k*58,a=.85,x=291+r*Math.cos(a),z=-83+r*Math.sin(a),y=12+k*24
+   put('block',0x424a54,x,y+12,z,2.4,34,2.4,a)
+   put('block',0x424a54,x,y+28,z,11,1.2,1.6,a)
+  }
+  for(let i=0;i<64;i++){
+   const a=TAU*random(),r=450+random()*135,h=11+random()*10
+   put('pine',0xeef6ff,291+r*Math.cos(a),4+h*.4,-83+r*Math.sin(a),h*.6,h,h*.6,random()*TAU)
+  }
+ }
+ if(id===4){
+  // Multi-tiered pagodas, vermilion Torii gates and distant sakura groves.
+  shapes.spire=new T.ConeGeometry(1,1,4)
+  for(const [px,py,pz] of [[580,28,-420],[180,24,340]]){
+   for(let t=0;t<4;t++){
+    const w=14-t*2.4,y=py+t*9
+    put('block',0x322422,px,y,pz,w*.68,7,w*.68)
+    put('spire',t%2?0x8a2c22:0x29252b,px,y+5,pz,w,4.5,w,.785)
+   }
+   put('block',0xd4a448,px,py+38,pz,.8,8,.8)
+  }
+  for(const [tx,ty,tz,ang] of [[420,12,-290,.6],[-40,14,180,1.2]]){
+   for(const s of [-1,1])put('block',0xd62d1b,tx+s*6.5*Math.cos(ang),ty+9,tz+s*6.5*Math.sin(ang),1.8,18,1.8,ang)
+   put('block',0xd62d1b,tx,ty+16,tz,19,2.2,2.2,ang)
+   put('block',0x1f1d21,tx,ty+18,tz,21,1.4,2.6,ang)
+  }
+  for(let i=0;i<56;i++){
+   const a=TAU*random(),r=430+random()*140,s=8+random()*7
+   put('blossom',i%2?0xffb5cf:0xffdde9,291+r*Math.cos(a),4+s*.5,-83+r*Math.sin(a),s,s*.8,s,random()*TAU)
+  }
  }
  if(id===5){
   // Terraced town and campanili beyond the Italian street circuit.
