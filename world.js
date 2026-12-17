@@ -1,3 +1,4 @@
+import {horizon,landmarks} from './horizons.js'
 import * as T from 'three'
 import {tex} from './car.js'
 import {TAU,rng,clamp,mix,wrap} from './sim.mjs'
@@ -192,10 +193,25 @@ export function environment(t,mobile=false){
  }
  // Wind-cut spurs follow the same crest at different elevations.
  // Keep their random stream separate from the roadside objects.
+ const horizonFog={value:.001}
  const ridges=rng(371+t.id),steps=19
  for(let row=0;row<3;row++){
+  if(t.id!==0){
+   const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+   // Keep the skyline legible above the low fog and precipitation.
+   mat.onBeforeCompile=shader=>{
+    shader.uniforms.fogLevel=horizonFog
+    shader.vertexShader='uniform float fogLevel;\n'+shader.vertexShader.replace('#include <fog_vertex>',`
+     #ifdef USE_FOG
+      vFogDepth=-mvPosition.z*min(.82,.00093/max(.001,fogLevel))/(1.+position.y*.001);
+     #endif
+    `)
+   }
+   add(horizon(t.id,row,mobile),mat).userData.kind='ridge'
+   continue
+  }
   const pos=[],idx=[],uv=[],col=[],n=960
-  const rockColor=new T.Color(t.id===3?0xcde3ff:pine?0xafa79d:coast?0xf1c8a3:0xffae79)
+  const rockColor=new T.Color(0xffae79)
   const count=8+row*3
   const peaks=Array.from({length:count},(_,k)=>({
    angle:TAU*(k+.25+ridges()*.52)/count,span:.09+ridges()*.23,height:42+ridges()*107
@@ -204,19 +220,17 @@ export function environment(t,mobile=false){
    const a=(i%n)/n*TAU,phase=a+row*1.25
    let peak=0
    for(const q of peaks)peak=Math.max(peak,q.height*Math.exp(-2.5*(wrap(a-q.angle)/q.span)**2))
-   const cut=coast?.08+.92*clamp((Math.cos(a)+.87)/.36):1
-   const H=(74+row*44+peak+9*Math.sin(phase*64)+14*Math.sin(phase*11)+9*Math.cos(phase*35)+5*Math.sin(phase*92)+3*Math.cos(phase*233))*cut
+   const H=(74+row*44+peak+9*Math.sin(phase*64)+14*Math.sin(phase*11)+9*Math.cos(phase*35)+5*Math.sin(phase*92)+3*Math.cos(phase*233))
    for(let j=0;j<=steps;j++){
     const f=j/steps,k=i*(steps+1)+j,vein=phase+.06*f+.009*Math.sin(phase*18+f*7)
     const ravine=Math.abs(Math.sin(vein*42+1.15*Math.sin(vein*17)))**.7
     const rib=ravine*32+10*Math.sin(vein*104)+5*Math.sin(vein*216)+3*Math.cos(vein*371)
     const r=604+row*160+f*195+rib*(1-.73*f)+18*Math.sin(phase*13+f*2)
-    const y=-45+H*f+(20-rib)*Math.sin(f*Math.PI)*.86*cut+2*Math.sin(phase*311+j*4)
+    const y=-45+H*f+(20-rib)*Math.sin(f*Math.PI)*.86+2*Math.sin(phase*311+j*4)
     pos.push(291+Math.cos(a)*r,y,Math.sin(a)*r-83)
     uv.push(i/10+f*.29,y/57)
     const strata=.82+.13*Math.sin(y*.27+phase*7)+.07*Math.cos(y*.61+phase*19)
-    const snowline=t.id===3?clamp((f-.41-.11*Math.sin(phase*27))*4):0
-    col.push(...rockColor.clone().multiplyScalar(strata*(1.46-.66*ravine+.4*f)*(1+snowline*4)).toArray())
+    col.push(...rockColor.clone().multiplyScalar(strata*(1.46-.66*ravine+.4*f)).toArray())
     if(i&&j)idx.push(k-steps-2,k-steps-1,k,k-steps-2,k,k-1)
    }
   }
@@ -227,7 +241,8 @@ export function environment(t,mobile=false){
   geo.setIndex(idx);geo.computeVertexNormals()
   const ridge=stoneMaterial();ridge.vertexColors=true;add(geo,ridge).userData.kind='ridge'
  }
- const ochre=pine?0xd7c6bb:coast?0xffe5c0:0xffbc88
+ landmarks(t.id,put,shapes,finishes)
+ const ochre=coast?0x7fabb9:0xffbc88
  for(let s of [-1,1])for(let d=1;d<t.L;d+=1.07+R()*1.69){
   const l=t.w+3.4+R()**2*17,p=t.at(d,l*s),{x,z}=p,y=p.y+relief(d,l*s)-.16
   if(coast&&s<0)continue
@@ -239,16 +254,16 @@ export function environment(t,mobile=false){
     h*=1.76
     put('trunk',0x644538,x,y+h*.35,z,.16,h*.76,.16)
     put('pine',t.id===3?0xffffff:0xdfe6d7,x,y+h*.476,z,h*.62,h,h*.62,R()*6)
-  }else if(r<.14&&!pine){
+  }else if(r<.14&&t.id===0){
     put('cactus',R()<.4?0x91a57e:0xc6cf9b,x,y,z,h,h,h,R()*6,(R()-.5)*.09)
   }else if(r<.52){
-    let v=.41+R()**3*(l-t.w-3)*.62
+    let v=.41+R()**3*(l-t.w-3)*(coast?.14:.62)
     put('boulder',ochre,x,y,z,v,v*(R()+.51),v*.92,R()*6,R()*.3)
   }else{
    let size=.79+R()*1.82
-   put('bush',pine?0x9ca576:0xffdc9b,x,y+.33*size,z,size*1.3,size*.83,size*1.3,R()*6)
+   put('bush',t.id===3?0xcddefb:pine?0x9ca576:0xffdc9b,x,y+.33*size,z,size*1.3,size*.83,size*1.3,R()*6)
   }
-  if(l>t.w+12&&R()<.127&&d>60&&d<t.L-55&&(!coast||s>0)){
+  if(t.id===0&&l>t.w+12&&R()<.127&&d>60&&d<t.L-55&&(!coast||s>0)){
     let P=t.at(d,39*s),H=7+R()*(pine?47:27)
     for(let j=0;j<4;j++){
       let x=P.x+9*R(),z=P.z+j*5
@@ -342,18 +357,18 @@ export function environment(t,mobile=false){
    for(let entry of list){
     const e=entry[0].elements
     let key=Math.floor(e[12]/135)+','+Math.floor(e[14]/135)
-    if(type==='post'||type==='block'||type==='cliff')key='full'
+    if(['post','block','cliff','window','spire','town'].includes(type))key='full'
     if(!chunks.has(key))chunks.set(key,[])
     chunks.get(key).push(entry)
    }
    for(let chunk of chunks.values()){
     const mesh=new T.InstancedMesh(shapes[type],mat,chunk.length)
     chunk.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);if(type==='post')posts[i>>1].parts.push([mesh,i,matrix])})
-    mesh.castShadow=type!=='grass'&&type!=='stone'&&!(mobile&&type==='cliff');mesh.receiveShadow=true
+    mesh.castShadow=!['grass','stone','window','town','spire'].includes(type)&&!(mobile&&type==='cliff');mesh.receiveShadow=true
     mesh.computeBoundingSphere();mesh.userData.kind=type
     mesh.userData.range=({snow:180,pane:320,rail:265,building:320,light:330,blossom:185,grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
     group.add(mesh)
    }
  }
- return {rivalLights,time,water,group,road,dry,mud,wet,lamps,glow,posts,edge:t.w}
+ return {horizonFog,rivalLights,time,water,group,road,dry,mud,wet,lamps,glow,posts,edge:t.w}
 }

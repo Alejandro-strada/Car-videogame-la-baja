@@ -26,11 +26,11 @@ export function skyDome(){
  env.flipY=true;env.needsUpdate=true;env.mapping=T.EquirectangularReflectionMapping
  env.minFilter=env.magFilter=T.LinearFilter;env.wrapS=T.RepeatWrapping
  const rot=((at%data.width)/data.width-.5)*Math.PI*2+.98
- const uniforms={night:{value:0},clock:{value:0},dusk:{value:0},wet:{value:0},dust:{value:0},panorama:{value:env},angle:{value:rot},sun:{value:new T.Vector3(.556,.326,-.831).normalize()}}
+ const uniforms={haze:{value:new T.Color()},night:{value:0},clock:{value:0},dusk:{value:0},wet:{value:0},dust:{value:0},panorama:{value:env},angle:{value:rot},sun:{value:new T.Vector3(.556,.326,-.831).normalize()}}
  const sky=new T.Mesh(new T.SphereGeometry(1530,48,28),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms,
   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 dir;uniform float wet,dust,angle,clock,dusk,night;uniform vec3 sun;uniform sampler2D panorama;
+  fragmentShader:`varying vec3 dir;uniform float wet,dust,angle,clock,dusk,night;uniform vec3 sun,haze;uniform sampler2D panorama;
   float hash(vec2 p){vec3 f=fract(p.xyx*vec3(.1031,.1030,.0973));f+=dot(f,f.yzx+33.33);return fract((f.x+f.y)*f.z);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
   void main(){
@@ -43,7 +43,7 @@ export function skyDome(){
    vec3 col=mix(vec3(.78,.62,.47),vec3(.054,.215,.39),smoothstep(.01,.4,y));
    col+=min(photo,vec3(1.))*.21;
    col=mix(col,vec3(.97,.8,.65),smoothstep(.518,.804,f)*smoothstep(.05,.25,y));
-   col=mix(vec3(1.15,.79,.47),col,smoothstep(.0,.18,y));
+   col=mix(haze,col,smoothstep(.0,.18,y));
    float cloud=smoothstep(.42,.77,f)*smoothstep(.025,.17,y);
    vec3 sunset=mix(vec3(1.86,.65,.24),vec3(.015,.098,.165),smoothstep(.016,.32,y));
    sunset=mix(sunset,vec3(.43,.24,.24)+vec3(1.35,.49,.14)*pow(light,6.),cloud);
@@ -59,6 +59,11 @@ export function skyDome(){
    col=mix(col,vec3(.768,.445,.191),dust*.87*(1.-smoothstep(.0,.42,y)));
    vec3 midnight=mix(vec3(.042,.065,.14),vec3(.002,.005,.021),smoothstep(.0,.5,y));
    midnight+=vec3(.72,.85,1.)*smoothstep(.9994,.99985,light);
+   if(night>.01){
+    vec2 star=vec2(atan(d.z,d.x),asin(clamp(d.y,-1.,1.)))*134.;
+    float point=1.-smoothstep(.012,.155,length(fract(star)-.5));
+    midnight+=vec3(.68,.83,1.)*point*step(.982,hash(floor(star)))*smoothstep(.04,.35,y)*(1.-wet);
+   }
    col=mix(col,midnight,night);
    gl_FragColor=vec4(col,1.);
    #include <tonemapping_fragment>

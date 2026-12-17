@@ -92,10 +92,11 @@ export function createView(canvas,rain,mode=2,mobile=false){
   resize()
  }
  setQuality(mode);window.addEventListener('resize',resize)
- const g=rain.getContext('2d'),blue=new T.Color(0xc0cfda),gold=new T.Color(0xeab379),day=new T.Color(0xe6bd9b)
+ const g=rain.getContext('2d'),blue=new T.Color(0xc0cfda),gold=new T.Color(0xeab379)
  // Stable streaks move continuously between frames, even on slower displays.
  const random=rng(1972)
  const drops=Array.from({length:1400},()=>({x:random(),y:random(),depth:.32+.68*random()}))
+ const mist=[0xffdfbd,0xb2dde8,0xa2bbb8,0xc1daef,0xc6cfef,0x404868].map(c=>new T.Color(c))
  const evening=new T.Color(0xffae63),sunsetFog=new T.Color(0xe18f59)
  function frame(s,{wet,dust},view,show,brake,dt,bots=[],finale=-1){
   const podium=finale>=0
@@ -180,14 +181,16 @@ export function createView(canvas,rain,mode=2,mobile=false){
   sky.position.copy(camera.position)
   const night=t.id===5?1:show?0:clamp((s.time-90)/36)*clamp((202-s.time)/34)
   uniforms.night.value=night
+  uniforms.haze.value.copy(mist[t.id])
   if(t.id>=3)dust*=.26
-  const dusk=(podium?1:[.86,.16,.53,.08,.25,.05][t.id])*(1-wet)*(1-dust*.7)
+  if(t.id===2)dust*=.58
+  const dusk=(podium?1:[.86,.07,.25,.02,.09,.05][t.id])*(1-wet)*(1-dust*.7)
   uniforms.dusk.value=dusk;uniforms.clock.value=clock
   uniforms.sun.value.set(.556-.39*dusk,.326-.18*dusk,-.831).normalize()
   world.time.value=clock
   if(world.water)world.water.map.offset.set(clock*.032,clock*.094)
   sun.target.position.copy(car.group.position);sun.position.copy(sun.target.position).addScaledVector(uniforms.sun.value,70)
-  sun.color.set(0xffdfa9).lerp(evening,dusk)
+  sun.color.set(t.id===3?0xf2f8ff:0xffdfa9).lerp(evening,dusk)
   sun.intensity=(podium?5.2:4.11)-wet*3.35-dust*2.38;ambient.intensity=.62+wet*.41
   scene.environmentIntensity=1.45-.82*wet-.63*dust
   const lamp=world.rivalLights.value
@@ -206,8 +209,9 @@ export function createView(canvas,rain,mode=2,mobile=false){
   }
   ambient.color.set(0xfff4ec).lerp(blue,wet)
   uniforms.wet.value=wet;uniforms.dust.value=dust
-  scene.fog.color.copy(day).lerp(sunsetFog,dusk*.66).lerp(blue,wet).lerp(gold,dust)
-  scene.fog.density=.00117+wet*.0045+dust*.013
+  scene.fog.color.copy(mist[t.id]).lerp(sunsetFog,dusk*.66).lerp(blue,wet).lerp(gold,dust)
+  scene.fog.density=(t.id===0?.00117:.00082)+wet*.0045+dust*.013
+  world.horizonFog.value=scene.fog.density
   sun.intensity*=1-night*.865;ambient.intensity*=1-night*.53
   scene.environmentIntensity*=1-night*.65
   scene.fog.color.lerp(nightColor,night)

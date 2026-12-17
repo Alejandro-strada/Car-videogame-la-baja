@@ -1,6 +1,6 @@
 {
   "name": "baja-salvaje",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "description": "Rally de clásicos con rivales y contrarreloj",
   "scripts": {
     "build": "node build.mjs",

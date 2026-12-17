@@ -19,6 +19,9 @@ export function vehicle(model,mobile=false,rival=false){
  const paint=new T.MeshPhysicalMaterial({color:model>3?data.color:mustang?0x667042:[0x788346,0xc31308,0xe78112][id],metalness:.54,roughness:.237,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
  const dark=mat(0x111315,.33,.32),steel=mat(0x908e88,.83,.27),chrome=mat(0xeeeeea,.937,.14),rubber=mat(0x171619,.02,.89),black=mat(0x060606,0,.81),ivory=mat(0xffedd4)
  const glass=new T.MeshPhysicalMaterial({color:0x102128,metalness:.36,roughness:.091,clearcoat:1,clearcoatRoughness:.07,transparent:true,opacity:.803,side:T.DoubleSide,depthWrite:false})
+ const headLens=new T.MeshPhysicalMaterial({color:0xffffff,metalness:.08,roughness:.035,clearcoat:1,clearcoatRoughness:.02,transparent:true,opacity:.32,side:T.DoubleSide,depthWrite:false})
+ const caliperMat=mat(it?0xc91a0d:jp?0xd98614:model===4?0x1b7a78:0xb82414,.55,.28)
+ const towMat=mat(0xd82812,.42,.35)
  const accent=it?ivory:dark;dark.side=black.side=ivory.side=T.DoubleSide
  const lens=tex(256,256,g=>{
   let b=g.createRadialGradient(114,113,1,126,126,149)
@@ -157,6 +160,10 @@ export function vehicle(model,mobile=false,rival=false){
    trace(f=>panel(f,1),.012,chrome)
   }
   for(let f of [0,1])trace(u=>screen(f,u,rear),.014,chrome)
+  trace(f=>screen(f,mix(inset,1-inset,.02),rear),.011,black)
+  trace(f=>screen(f,mix(inset,1-inset,.98),rear),.011,black)
+  trace(u=>screen(.025,mix(inset,1-inset,u),rear),.013,black)
+  trace(u=>screen(.975,mix(inset,1-inset,u),rear),.012,black)
   if(rear)for(let j=0;j<10;j++)trace(u=>screen(.075+j*.087,mix(inset,1-inset,u),true),.0016,steel)
  }
  for(let s of [-1,1]){
@@ -174,11 +181,20 @@ export function vehicle(model,mobile=false,rival=false){
    trace(u=>P(f,u),.032,paint);trace(u=>{let v=P(f,u);v[0]+=s*.032;return v},.009,chrome)
   }
   for(let u of [0,1])trace(f=>P(f,u),.015,chrome)
+  trace(f=>{let v=P(f,1);v[0]+=s*.009;v[1]+=.008;return v},.006,chrome)
   trace(u=>P(mustang?.509:it?.611:.575,u),.017,black)
   trace(u=>P(cut(u),u),.012,chrome)
   if(usa)for(let k=0;k<5;k++)trace(f=>{let p=P(mix(cut(.21+k*.102)+.04,.926,f),.21+k*.102);p[0]+=.013*s;return p},.016,dark)
   let z=it?.29:.51
+  box(...side(z,.815,s,.004),.014,.044,.208,black,.006)
   box(...side(z,.815,s,.02),.036,.025,.182,chrome,.012);cyl(...side(z,.764,s,.01),.018,.015,chrome,'x',body,12)
+  cyl(...side(z,.815,s,.038),.008,.006,steel,'x',body,10)
+  if(!mustang&&s===1){
+   const fz=ax-.08,fy=hip(fz)-.135
+   cyl(...side(fz,fy,s,.004),.054,.012,black,'x',body,18)
+   ring(...side(fz,fy,s,.009),.049,.005,chrome).rotation.y=pi/2
+   cyl(...side(fz,fy,s,.01),.036,.008,steel,'x',body,16)
+  }
   let Z=front+.24
   curve([[s*(w-.07),.91,Z],[s*(w+.032),1.01,Z-.02],[s*(w+.104),1.025,Z]],.014,chrome)
   if(mustang){
@@ -205,9 +221,21 @@ export function vehicle(model,mobile=false,rival=false){
   curve([[s*.51,.955,back-.22],[-s*.47,1.185,.601]],.018,steel)
  }
  box(0,1.188,topA+.056,.259,.062,.04,dark,.016)
+ box(0,1.14,topA+.048,.024,.06,.024,dark,.006)
+ box(0,1.11,topA+.042,.21,.052,.024,dark,.01)
+ box(0,1.11,topA+.055,.192,.042,.004,visorGlass)
  box(0,.969,front+.178,1.37,.089,.29,dark,.04)
  ring(-.36,.98,front+.358,.127,.016,dark).rotation.x=-.28
- for(let i=0;i<2;i++)curve([[-.59+.69*i,.949,front-.01],[-.416+.67*i,.99,front+.028],[.031+.68*i,.98,front+.043]],.009,dark)
+ for(let i=0;i<2;i++){
+  const u0=.24+.36*i,base=screen(.01,u0,false),mid=screen(.14,u0+.11,false),tip=screen(.21,u0+.3,false)
+  cyl(base[0],base[1]+.005,base[2]-.015,.016,.022,dark,'y',body,10)
+  curve([[base[0],base[1]+.012,base[2]-.01],mid,[mid[0]+.04,mid[1]+.008,mid[2]-.008]],.007,dark)
+  curve([[mid[0]-.11,mid[1]-.018,mid[2]+.014],mid,tip],.006,black)
+ }
+ if(!lightModel)for(let k=-6;k<=6;k++)if(Math.abs(k)>1){
+  const x=k*.075,z=front-.07,y=bonnet(z,x/topWidth(z))+.003
+  box(x,y,z,.042,.005,.052,dark,.002)
+ }
  if(mustang){
   // Ram-air inlet, black hood panel and retaining pins.
   grid(58,24,(f,v)=>{
@@ -243,7 +271,9 @@ export function vehicle(model,mobile=false,rival=false){
   if(!mustang||rear)box(0,y,z+.009*s,W-.066,rear?.316:.293,.093,chrome,.041)
   box(0,y,z+.033*s,mustang&&!rear?1.535:W-.094,rear?.286:.27,.071,black,.035)
   if(!rear){
-   const meshMetal=mat(0x272421,.57,.39)
+   const meshMetal=mat(0x272421,.57,.39),radMat=mat(0x3a3d42,.72,.45)
+   box(0,y,z-.036,mustang?1.18:W-.34,.18,.024,radMat)
+   for(let r=-3;r<=3;r++)box(0,y+.022*r,z-.049,mustang?1.14:W-.38,.004,.006,steel)
    for(let i=-4;i<=4;i++)box(0,y+.027*i,z-.07,mustang?1.405:W-.164,.005,.014,meshMetal)
    if(mustang){
     // Radiused nose returns from the chrome lip to the inset grille.
@@ -289,14 +319,16 @@ export function vehicle(model,mobile=false,rival=false){
  for(let s of [-1,1]){
   for(let j=0;j<(jp?1:2);j++){
    const x=s*(width(-l)-.201-j*.24),y=jp?.605:.663
-   cyl(x,y,-l-.083,.125,.072,dark)
-   ring(x,y,-l-.121,.109,.012,chrome)
-   shell(x,y,-l-.12,.101,.101,.024,head)
+   cyl(x,y,-l-.081,.126,.082,dark)
+   ring(x,y,-l-.123,.112,.013,chrome)
+   cyl(x,y,-l-.096,.106,.024,chrome)
+   shell(x,y,-l-.104,.055,.055,.022,head)
    for(let k=-4;k<=4;k++){
     let len=Math.sqrt(.098**2-(k*.019)**2)
-    box(x+k*.019,y,-l-.142+.009*(k/4)**2,.0014,len*2,.002,steel)
+    box(x+k*.019,y,-l-.136+.009*(k/4)**2,.0016,len*2,.002,steel)
    }
-   ring(x,y,-l-.126,.093,.004,steel)
+   ring(x,y,-l-.124,.095,.004,steel)
+   shell(x,y,-l-.124,.103,.103,.026,headLens)
    light(x,y,-l-.159,.53,true)
   }
   if(usa){
@@ -439,7 +471,14 @@ export function vehicle(model,mobile=false,rival=false){
    box(k*.113,.356*cos(b),.356*sin(b),.072,.034,.044,rubber,0,tire).rotation.set(a,.12*k,-.44*k)
   }
   cyl(s*.108,0,0,.241,.077,black,'x',tire)
+  cyl(s*.141,0,0,.104,.026,dark,'x',tire)
   cyl(s*.148,0,0,.171,.019,steel,'x',tire)
+  if(!lightModel){
+   const calA=z<0?.48:-.48,calR=.138
+   box(s*.142,calR*cos(calA),calR*sin(calA),.046,.088,.054,caliperMat,.012,hub).rotation.x=calA
+   box(s*.148,calR*cos(calA),calR*sin(calA),.022,.054,.032,steel,.004,hub).rotation.x=calA
+   batch(hub)
+  }
   rim(.16,.234,.007,steel);rim(.148,.223,.018,chrome);rim(.166,.204,.006,alloy)
   let n=it?8:jp?6:5
   for(let j=0;j<n;j++){
@@ -470,6 +509,15 @@ export function vehicle(model,mobile=false,rival=false){
    }
    trace(f=>{const z=mix(.49,l-.045,f);return [sign*topWidth(z)*.91,bonnet(z,.91)+.003,z]},.0035,dark,32)
   }
+ }
+ if(!lightModel){
+  for(const s of [-1,1]){
+   const fz=ax+.43,fx=s*(width(ax)-.14)
+   box(fx,.245,fz,.25,.24,.014,black,.005).rotation.x=-.14
+   box(fx,.345,fz-.008,.23,.022,.016,steel,.004)
+  }
+  ring(-.44,.27,-l-.08,.042,.008,towMat).rotation.x=pi/2
+  ring(.44,.27,l+.08,.042,.008,towMat).rotation.x=pi/2
  }
  if(model===4){
   for(const s of [-1,1]){
