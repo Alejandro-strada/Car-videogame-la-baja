@@ -241,27 +241,30 @@ export function environment(t,mobile=false){
   geo.setIndex(idx);geo.computeVertexNormals()
   const ridge=stoneMaterial();ridge.vertexColors=true;add(geo,ridge).userData.kind='ridge'
  }
- landmarks(t.id,put,shapes,finishes)
+ const clear=(x,z,m=t.w+28)=>!t.list.some(q=>(q.x-x)**2+(q.z-z)**2<m*m)
+ landmarks(t.id,put,shapes,finishes,clear)
  const ochre=coast?0x7fabb9:0xffbc88
  for(let s of [-1,1])for(let d=1;d<t.L;d+=1.07+R()*1.69){
   const l=t.w+3.4+R()**2*17,p=t.at(d,l*s),{x,z}=p,y=p.y+relief(d,l*s)-.16
   if(coast&&s<0)continue
   let r=R(),h=2.9+R()*4.2
   if(t.id===4&&r<.53){
+    if(!clear(x,z,t.w+2.8))continue
     put('trunk',0x472724,x,y+h*.27,z,.27,h*.72,.27)
     for(let j=0;j<4;j++)put('blossom',j%2?0xffb6d1:0xffe2ea,x+Math.cos(j*2)*1.34,y+h*(.58+.08*j),z+Math.sin(j*2)*1.34,5.3,4.25,5.3,R()*6)
   }else if(pine&&r<.55){
+    if(!clear(x,z,t.w+2.8))continue
     h*=1.76
     put('trunk',0x644538,x,y+h*.35,z,.16,h*.76,.16)
     put('pine',t.id===3?0xffffff:0xdfe6d7,x,y+h*.476,z,h*.62,h,h*.62,R()*6)
   }else if(r<.14&&t.id===0){
-    put('cactus',R()<.4?0x91a57e:0xc6cf9b,x,y,z,h,h,h,R()*6,(R()-.5)*.09)
+    if(clear(x,z,t.w+2.8))put('cactus',R()<.4?0x91a57e:0xc6cf9b,x,y,z,h,h,h,R()*6,(R()-.5)*.09)
   }else if(r<.52){
     let v=.41+R()**3*(l-t.w-3)*(coast?.14:.62)
-    put('boulder',ochre,x,y,z,v,v*(R()+.51),v*.92,R()*6,R()*.3)
+    if(clear(x,z,t.w+2.4+v))put('boulder',ochre,x,y,z,v,v*(R()+.51),v*.92,R()*6,R()*.3)
   }else{
    let size=.79+R()*1.82
-   put('bush',t.id===3?0xcddefb:pine?0x9ca576:0xffdc9b,x,y+.33*size,z,size*1.3,size*.83,size*1.3,R()*6)
+   if(clear(x,z,t.w+2.2+size))put('bush',t.id===3?0xcddefb:pine?0x9ca576:0xffdc9b,x,y+.33*size,z,size*1.3,size*.83,size*1.3,R()*6)
   }
   if(t.id===0&&l>t.w+12&&R()<.127&&d>60&&d<t.L-55&&(!coast||s>0)){
     let P=t.at(d,39*s),H=7+R()*(pine?47:27)
