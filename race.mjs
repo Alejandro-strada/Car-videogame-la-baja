@@ -19,7 +19,7 @@ export function advance(t,s,bots,level,h){
   const style=[1.02,.992,1.01,.95,.98,1.015,.97][i]
   const mistake=Math.max(0,Math.sin(b.d*.007+i*2.4)-.91)*[3,2,1,.4][level]
   const top=[30,37.8,43,48][level]*(style-mistake+.024*Math.sin(b.d*.012+i*4))
-  let target=Math.min(top,Math.sqrt([7.8,12.6,15.7,18.2][level]/Math.max(.001,bend)))* (1-w.wet*.079-w.dust*.043)
+  let target=Math.min(top,Math.sqrt((t.traction??1)*[7.8,12.6,15.7,18.2][level]/Math.max(.001,bend)))* (1-w.wet*.079-w.dust*.043)
   let lane=[-4.15,1.48,4.12,-4.25,-1.45,1.5,4.19][i]+Math.sin(b.d*.016+i)*.32+clamp(curve*38,-1,1)*.75
   let gap=s.d-b.d
   if(gap< -8&&gap> -30&&i%2===0)lane+=clamp(s.r-lane,-1.7,1.7)

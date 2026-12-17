@@ -64,7 +64,7 @@ function raceMenu(race,level=difficulty){
  on('solo',()=>raceMenu(false));on('versus',()=>raceMenu(true))
  levels.forEach((_,i)=>on('lev'+i,()=>raceMenu(true,i)))
  function refresh(){
- for(const [id,v] of Object.entries({stageLabel:'Circuito   /   0'+(ti+1)+' de 03',stage:t.name,stageMeta:t.zone+'  ·  '+km(t.L),carLabel:'Coche   /   0'+((ci+1)%4+1)+' de 04',model:cars[ci].name+' ’'+cars[ci].year%100,modelMeta:cars[ci].country+'  ·  '+cars[ci].motor+'  ·  '+cars[ci].desc,best:format(best())}))txt(id,v)
+ for(const [id,v] of Object.entries({stageLabel:'Circuito   /   0'+(ti+1)+' de 0'+tracks.length,stage:t.name,stageMeta:t.zone+'  ·  '+km(t.L),carLabel:'Coche   /   0'+((ci+1)%4+1)+' de 04',model:cars[ci].name+' ’'+cars[ci].year%100,modelMeta:cars[ci].country+'  ·  '+cars[ci].motor+'  ·  '+cars[ci].desc,best:format(best())}))txt(id,v)
 
  try{
   if(!view)view=createView($('world'),$('rain'))
@@ -117,7 +117,7 @@ function finish(){
 }
 on('play',config);on('start',start);on('back',()=>page('home'));on('keys',controls);on('showKeys',controls);on('records',records);on('pause',pause);on('mute',toggleSound)
 on('full',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{modal('screen','Pantalla completa','<p>Usa Control + ⌘ + F para ampliar la ventana en tu Mac.</p>')}})
-function change(track,d){if(track){ti=(ti+3+d)%3;t=route(ti)}else ci=(ci+4+d)%4;refresh()}
+function change(track,d){if(track){ti=(ti+tracks.length+d)%tracks.length;t=route(ti)}else ci=(ci+4+d)%4;refresh()}
 for(let i of ['t','c'])for(let d of [-1,1])on(i+(d<0?'prev':'next'),()=>change(i==='t',d))
 function message(q,d=1.65){toast=q;duration=d}
 window.addEventListener('keydown',e=>{
@@ -144,7 +144,7 @@ window.addEventListener('keydown',e=>{
  keys[k]=true
  if(k==='Escape'||k==='KeyP')pause()
  if(k==='KeyR'&&count<=0){reset(s);if(versus)for(let j=0;j<360;j++)advance(t,{...s,finished:true},bots,difficulty,1/120);view.clear();message('VUELTA A PISTA   +3 S')}
- if(k==='KeyC'){camera=(camera+1)%3;message(['CÁMARA TRASERA','COFRE','CÁMARA ALTA'][camera])}
+ if(k==='KeyC'){camera=(camera+1)%4;message(['CÁMARA TRASERA','COFRE','CÁMARA ALTA','PILOTO'][camera])}
 })
 window.addEventListener('keyup',e=>{delete keys[e.code]})
 window.addEventListener('blur',()=>{keys={};pause()})
@@ -169,8 +169,8 @@ function hud(weather,input,dt){
  txt('ranking',versus?'POS. '+rank(s,bots)+' / '+(bots.length+1)+' · '+levels[difficulty]:'Contrarreloj')
  txt('count',count>0?Math.ceil(count):count>-.74?'¡YA!':'')
  txt('timer',format(s.time+s.penalty));txt('speed',Math.round(speed*3.6));txt('gear',s.v<-.1?'R':gear)
- txt('conditions',['☀  Despejado','☂  Lluvia','≋  Tormenta de arena'][weather.type])
- txt('grip',['Tierra seca','Barro · agarre bajo','Visibilidad baja'][weather.type]+(s.damage?' · Daño '+Math.round(s.damage*100)+'%':''))
+ txt('conditions',(t.id===3?['Nieve compacta','Nevada','Ventisca']:t.id>=4?[t.id===5?'Noche':'Despejado','Lluvia','Neblina']:['☀  Despejado','☂  Lluvia','≋  Tormenta de arena'])[weather.type])
+ txt('grip',[t.id===3?'Nieve':t.id===5?'Asfalto':'Tierra seca','Agarre bajo','Visibilidad baja'][weather.type]+(s.damage?' · Daño '+Math.round(s.damage*100)+'%':''))
  $('fill').style.width=s.d/t.L*100+'%';txt('distance',km(s.d)+' / '+km(t.L))
  duration-=dt
  txt('notice',duration>0?toast:count>0?'W / ↑  ACELERAR    ·    ESPACIO  DERRAPAR':Math.cos(s.yaw)<0?'SENTIDO CONTRARIO  ·  R PARA VOLVER':s.off?'FUERA DE PISTA':Math.abs(s.slip)>.23&&speed>9?'DERRAPE   '+Math.round(Math.abs(s.slip)*180/Math.PI)+'°':'')
@@ -207,7 +207,7 @@ function loop(now){
  const stage=Math.floor(s.d/t.L*4)
  if(stage>split&&stage<4){split=stage;message('PARCIAL '+stage+'   ·   '+format(s.time+s.penalty))}
  let weather=forecast(t,s.d)
- view.frame(s,weather,keys.KeyB?3:camera,false,input.brake||input.hand,dt,bots)
+ view.frame(s,weather,keys.KeyB?4:camera,false,input.brake||input.hand,dt,bots)
  hud(weather,input,dt)
  if(s.d>=t.L)finish()
 }

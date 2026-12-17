@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {route,cars,initial,step,reset,forecast,wrap,clamp} from './sim.mjs'
-for(let id=0;id<3;id++){
+for(let id=0;id<6;id++){
  let t=route(id)
  for(let c of cars){
   let s=initial(),weather=new Set(),off=0
@@ -20,7 +20,7 @@ for(let id=0;id<3;id++){
 }
 for(let c of cars)for(let hand of [true,false]){
  let results=[]
- for(let id=0;id<3;id++){
+ for(let id=0;id<6;id++){
  let t=route(id),s=initial();s.v=26
  for(let i=0;i<76;i++)step(s,t,c,{turn:1,hand,gas:true,brake:false},1/120)
  results.push(Math.round(s.slip*180/Math.PI*10)/10)

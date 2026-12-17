@@ -75,7 +75,7 @@ function foliage(kind){
     g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()
     if(depth>0)for(let j=0;j<3;j++)branch(X,Y,a+.94*(R()-.5),len*(.53+.33*R()),depth-1)
     else for(let j=0;j<10;j++){
-     g.fillStyle=['#9e9e62','#5e673a','#aeb065','#d0b976'][j%4]
+     g.fillStyle=kind==='blossom'?['#ffa2bc','#ffcfee','#fff0ec','#dc668d'][j%4]:['#9e9e62','#5e673a','#aeb065','#d0b976'][j%4]
      g.beginPath();g.ellipse(X+R()*27-13,Y+R()*22-13,2+R()*2,4+R()*4,R()*3,0,TAU);g.fill()
     }
    }

@@ -18,19 +18,21 @@ export function createView(canvas,rain){
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.8,far:145});sun.shadow.normalBias=.012;sun.shadow.bias=-.00026
  const {sky,uniforms,env,rot}=skyDome()
+ const nightColor=new T.Color(0x192842),beams=new T.SpotLight(0xffe6af,0,78,.48,.63,1.37)
+ scene.add(beams,beams.target)
  scene.add(sky,sun,sun.target,ambient)
  scene.fog=new T.FogExp2(0xffdfbd,.00185)
  scene.environment=env;scene.environmentRotation.y=rot
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
  const spray=tireSpray(scene)
  // Keep a bounded ring of tire impressions, shared by all three cameras.
- const marks=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(480*18),3)
+ const marks=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(24000*18),3)
  positions.setUsage(T.DynamicDrawUsage);marks.setAttribute('position',positions)
  const trails=new T.Mesh(marks,new T.MeshBasicMaterial({color:0x361801,transparent:true,opacity:.43,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4}))
  trails.frustumCulled=false;scene.add(trails)
- let mark=0,last=null
+ let mark=0,last=null,used=0
  function tracks(s,p,a){
-   if(Math.abs(s.v)<5||(!s.off&&s.slide<.12&&Math.abs(s.slip)<.2)){last=null;return}
+   if(Math.abs(s.v)<5||(t.id!==3&&!s.off&&s.slide<.12&&Math.abs(s.slip)<.2)){last=null;return}
    let here=new T.Vector3(p.x,p.y+.031,p.z)
    if(last&&here.distanceTo(last.here)<.35)return
    let line=[]
@@ -43,9 +45,10 @@ export function createView(canvas,rain){
     for(let k of [0,2]){
      let offset=mark*6
      for(let v of [last.line[k],last.line[k+1],line[k],line[k],last.line[k+1],line[k+1]])positions.setXYZ(offset++,v.x,v.y,v.z)
-     mark=(mark+1)%480
+     mark=(mark+1)%24000
     }
-    positions.needsUpdate=true
+    used=Math.min(24000,used+2);marks.setDrawRange(0,used*6)
+    positions.addUpdateRange(((mark+23998)%24000)*18,36);positions.needsUpdate=true
    }
    last={here,line}
  }
@@ -66,7 +69,7 @@ export function createView(canvas,rain){
    }
    clear()
  }
- function clear(){last=null;mark=0;positions.array.fill(0);positions.needsUpdate=true;spray.clear();follow=undefined;bank=0}
+ function clear(){last=null;mark=used=0;marks.setDrawRange(0,0);positions.array.fill(0);positions.needsUpdate=true;spray.clear();follow=undefined;bank=0}
  function resize(){
   let w=innerWidth,h=innerHeight
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2560000/(w*h))))
@@ -132,13 +135,22 @@ export function createView(canvas,rain){
    bank=mix(bank,-.019*s.rot,1-Math.exp(-dt*5))
    camera.rotateZ(bank)
    if(view===3){
+    camera.position.copy(car.group.position).addScaledVector(side,-.36).addScaledVector(forward,.27)
+    camera.position.y+=1.16
+    camera.lookAt(focus.copy(camera.position).addScaledVector(forward,18).add(new T.Vector3(0,p.pitch*18,0)))
+    camera.fov=84
+   }
+   if(view===4){
     camera.position.copy(car.group.position).addScaledVector(forward,-2.5);camera.position.y+=1.49
     camera.lookAt(focus.copy(car.group.position).addScaledVector(forward,-25))
    }
   }
   camera.updateProjectionMatrix()
   sky.position.copy(camera.position)
-  const dusk=(podium?1:[.86,.16,.53][t.id])*(1-wet)*(1-dust*.7)
+  const night=t.id===5?1:show?0:clamp((s.time-90)/36)*clamp((202-s.time)/34)
+  uniforms.night.value=night
+  if(t.id>=3)dust*=.26
+  const dusk=(podium?1:[.86,.16,.53,.08,.25,.05][t.id])*(1-wet)*(1-dust*.7)
   uniforms.dusk.value=dusk;uniforms.clock.value=clock
   uniforms.sun.value.set(.556-.39*dusk,.326-.18*dusk,-.831).normalize()
   world.time.value=clock
@@ -147,14 +159,20 @@ export function createView(canvas,rain){
   sun.color.set(0xffdfa9).lerp(evening,dusk)
   sun.intensity=(podium?5.2:4.11)-wet*3.35-dust*2.38;ambient.intensity=.62+wet*.41
   scene.environmentIntensity=1.45-.82*wet-.63*dust
-  world.wet.value=wet
+  world.wet.value=t.id===3?.04:wet
   world.lamps.value.set(p.x,p.z,-Math.sin(a),Math.cos(a));world.glow.value=brake?1.47:.52
   for(const m of world.group.children)if(m.userData.range)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+m.userData.range
   ambient.color.set(0xfff4ec).lerp(blue,wet)
   uniforms.wet.value=wet;uniforms.dust.value=dust
   scene.fog.color.copy(day).lerp(sunsetFog,dusk*.66).lerp(blue,wet).lerp(gold,dust)
   scene.fog.density=.00117+wet*.0045+dust*.013
-  world.road.color.copy(world.dry).lerp(world.mud,wet);world.road.roughness=.93-.73*wet
+  sun.intensity*=1-night*.94;ambient.intensity*=1-night*.53
+  scene.environmentIntensity*=1-night*.78
+  scene.fog.color.lerp(nightColor,night)
+  beams.intensity=night*670+wet*93
+  beams.position.copy(car.group.position).addScaledVector(forward,2.3);beams.position.y+=.83
+  beams.target.position.copy(car.group.position).addScaledVector(forward,29);beams.target.position.y+=p.pitch*29-.8
+  world.road.color.copy(world.dry).lerp(world.mud,t.id===3?0:wet);world.road.roughness=.93-.73*wet
   if(!show)tracks(s,p,a)
   if(!show){
    spray.emit(0,car.group,s.v,wet,Math.abs(s.slip)+Number(s.off)*.4,dt)
@@ -173,6 +191,13 @@ export function createView(canvas,rain){
   if(!podium)nav.draw(t,s,bots,show,clock)
   renderer.render(scene,camera)
   g.clearRect(0,0,rain.width,rain.height)
+  if(!show&&view===3){
+   const w=rain.width,h=rain.height
+   g.strokeStyle='#171718';g.lineWidth=h*.042
+   g.beginPath();g.arc(w*.5,h*1.19,h*.35,Math.PI,TAU);g.stroke()
+   g.save();g.translate(w*.5,h*1.19);g.rotate(s.steer*.83)
+   g.strokeStyle='#ffb733';g.lineWidth=h*.019;g.beginPath();g.moveTo(0,-h*.37);g.lineTo(0,-h*.33);g.stroke();g.restore()
+  }
   if(!show)names(g,camera,t,s,bots)
   if(!show&&s.damage>.05){
    g.strokeStyle='rgba(255,250,235,.49)';g.lineWidth=1
@@ -193,8 +218,16 @@ export function createView(canvas,rain){
     drop.x+=dx*dt/w;drop.y+=dy*dt/h
     if(drop.y>1){drop.y-=1;drop.x=random()}
     const x=drop.x*w,y=drop.y*h
-    g.moveTo(x,y);g.lineTo(x+dx*.017,y+dy*.017)
-   }g.stroke()
+    if(t.id===3){g.moveTo(x+z*3,y);g.arc(x,y,z*3,0,TAU)}
+    else{g.moveTo(x,y);g.lineTo(x+dx*.017,y+dy*.017)}
+   }if(t.id===3){g.fillStyle="#ffffffbc";g.fill()}else g.stroke()
+   if(view===3){
+    g.strokeStyle='#191919';g.lineWidth=5
+    const angle=-1.38+1.16*Math.cos(clock*5)
+    for(const x of [.29*w,.7*w]){
+     g.beginPath();g.moveTo(x,h);g.lineTo(x+.47*h*Math.cos(angle),h+.47*h*Math.sin(angle));g.stroke()
+    }
+   }
   }
  }
  return {select,frame,clear,newRace(){clear();rivals.clear(world)},hit(s){rivals.hit(world,s)}}

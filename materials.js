@@ -26,11 +26,11 @@ export function skyDome(){
  env.flipY=true;env.needsUpdate=true;env.mapping=T.EquirectangularReflectionMapping
  env.minFilter=env.magFilter=T.LinearFilter;env.wrapS=T.RepeatWrapping
  const rot=((at%data.width)/data.width-.5)*Math.PI*2+.98
- const uniforms={clock:{value:0},dusk:{value:0},wet:{value:0},dust:{value:0},panorama:{value:env},angle:{value:rot},sun:{value:new T.Vector3(.556,.326,-.831).normalize()}}
+ const uniforms={night:{value:0},clock:{value:0},dusk:{value:0},wet:{value:0},dust:{value:0},panorama:{value:env},angle:{value:rot},sun:{value:new T.Vector3(.556,.326,-.831).normalize()}}
  const sky=new T.Mesh(new T.SphereGeometry(1530,48,28),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms,
   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 dir;uniform float wet,dust,angle,clock,dusk;uniform vec3 sun;uniform sampler2D panorama;
+  fragmentShader:`varying vec3 dir;uniform float wet,dust,angle,clock,dusk,night;uniform vec3 sun;uniform sampler2D panorama;
   float hash(vec2 p){vec3 f=fract(p.xyx*vec3(.1031,.1030,.0973));f+=dot(f,f.yzx+33.33);return fract((f.x+f.y)*f.z);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
   void main(){
@@ -57,6 +57,9 @@ export function skyDome(){
    // Blend distant crests into the weather instead of outlining them in fog.
    col=mix(col,vec3(.527,.624,.701),wet*.88*(1.-smoothstep(.02,.37,y)));
    col=mix(col,vec3(.768,.445,.191),dust*.87*(1.-smoothstep(.0,.42,y)));
+   vec3 midnight=mix(vec3(.042,.065,.14),vec3(.002,.005,.021),smoothstep(.0,.5,y));
+   midnight+=vec3(.72,.85,1.)*smoothstep(.9994,.99985,light);
+   col=mix(col,midnight,night);
    gl_FragColor=vec4(col,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -67,9 +70,10 @@ export function skyDome(){
 export function terrain(t){
  let time={value:0},wet={value:0},lamps={value:new T.Vector4()},glow={value:0}
  const road=new T.MeshStandardMaterial({map:roadTex,side:T.DoubleSide,normalMap:normal,normalScale:new T.Vector2(.8,.8)})
- const earth=new T.MeshStandardMaterial({map:t.id===2?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.48,.48),color:[0xffd1a4,0xffe8c8,0xffcf90][t.id],side:T.DoubleSide})
+ const earth=new T.MeshStandardMaterial({map:t.id===2||t.id===4?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.48,.48),color:[0xffd1a4,0xffe8c8,0xffcf90,0xffffff,0x7ea277,0x736769][t.id],side:T.DoubleSide})
  earth.color.multiplyScalar(1.77)
- const dry=new T.Color([0xffdea4,0xffefca,0xffc99d][t.id]).multiplyScalar(1.94),damp=new T.Color(0xc4a79a)
+ if(t.id===3){earth.map=null;earth.color.set(0xcfdff4)}
+ const dry=new T.Color([0xffdea4,0xffefca,0xffc99d,0xffffff,0xffecd3,0x66616b][t.id]).multiplyScalar(1.94),damp=new T.Color(0xc4a79a)
  road.onBeforeCompile=sh=>{
   sh.uniforms.time=time;sh.uniforms.lampFrame=lamps;sh.uniforms.glow=glow
   sh.vertexShader='varying vec3 routePoint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n routePoint=position;')
@@ -99,6 +103,7 @@ export function terrain(t){
     clay*=1.-rut*(.23+.067*grooves+.105*tread)-.37*puddle;
     clay*=1.+.105*smoothstep(.05,.12,abs(line))-.14*roughEdge;
     clay=mix(clay,texture2D(verge,q*vec2(1.9,2.1)).rgb,roughEdge*.83);
+    ${t.id===3?'clay=vec3(.54,.63,.72)*(.68+detail.g*1.6-.22*rut);':t.id===5?'clay=vec3(.23+detail.g*.36)+vec3(2.8,2.2,.8)*step(abs(q.x-.5),.006)*step(.45,fract(q.y*3.));':''}
     diffuseColor.rgb*=clay;
    `)
    .replace('#include <roughnessmap_fragment>',`

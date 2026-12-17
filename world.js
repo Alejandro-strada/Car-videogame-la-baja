@@ -5,7 +5,7 @@ import {TAU,rng,clamp,mix,wrap} from './sim.mjs'
 import {terrain,stoneMaterial} from './materials.js'
 import {cliff,cactus,cactusMat,vegetation} from './nature.js'
 export function environment(t){
- const group=new T.Group(),R=rng(t.seed),coast=t.id===1,pine=t.id===2
+ const group=new T.Group(),R=rng(t.seed),coast=t.id===1,pine=t.id>=2
  const {time,earth,road,dry,mud,wet,lamps,glow}=terrain(t)
  function add(geo,m,x=0,y=0,z=0,a=0){
   let o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.y=-a;o.receiveShadow=true;group.add(o);return o
@@ -76,12 +76,41 @@ export function environment(t){
   add(geo,earth).userData.kind='bank'
  }
  const shapes={post:new T.BoxGeometry(),block:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(1,0),boulder:cliff(11),cliff:cliff(27),trunk:new T.CylinderGeometry(.58,1,1,9),cactus:cactus()}
- const finishes={boulder:stoneMaterial(),cliff:stoneMaterial(),cactus:cactusMat()}
- for(let k of ['pine','grass','bush']){
+ shapes.blossom=new T.DodecahedronGeometry(1,1)
+ shapes.building=shapes.block;shapes.light=shapes.block
+ const finishes={light:new T.MeshBasicMaterial({color:0xffe3ab}),boulder:stoneMaterial(),cliff:stoneMaterial(),cactus:cactusMat()}
+ for(let k of ['pine','grass','bush','blossom']){
   const item=vegetation(k);shapes[k]=item.geo;finishes[k]=item.mat
+ }
+ for(const k of ['grass','bush','pine']){
+  const mat=finishes[k].clone();finishes[k]=mat
+  mat.onBeforeCompile=sh=>{
+   sh.uniforms.windTime=time
+   sh.vertexShader='uniform float windTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=.034*(position.y+.5)*sin(windTime*2.3+instanceMatrix[3].x);')
+  }
  }
  function put(key,color,x,y,z,w,h,d,a=0,b=0){
    let list=batches[key]??(batches[key]=[]);list.push([new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,-a,b,'YXZ')),new T.Vector3(w,h,d)),new T.Color(color).multiplyScalar(.72+R()*.35)])
+ }
+ if(t.id===5){
+  for(let d=0;d<t.L;d+=19)for(let sign of [-1,1]){
+   const p=t.at(d,sign*(t.w+6)),h=6+R()*9
+   put('building',0xc58659,p.x,p.y+h*.46,p.z,8,h,13,p.a)
+   put('building',0x5f3226,p.x,p.y+h*.96,p.z,8.6,.65,13.4,p.a)
+   for(let j=-2;j<=2;j++)for(let y=2;y<h-1;y+=3){
+    if(R()<.25)continue
+    put('light',0xffec9b,p.x-sign*4*Math.cos(p.a)-j*2.3*Math.sin(p.a),p.y+y,p.z-sign*4*Math.sin(p.a)+j*2.3*Math.cos(p.a),.15,1.25,.91,p.a)
+   }
+  }
+  for(let d=110;d<204;d+=4){
+   const p=t.at(d)
+   put('building',0x474542,p.x,p.y+7,p.z,22,1,4.6,p.a)
+   for(let sign of [-1,1]){
+    const q=t.at(d,sign*9.7)
+    put('building',0x797776,q.x,p.y+3,q.z,1,8,4.6,q.a)
+    put('light',0xffeabd,q.x-sign*4*Math.cos(q.a),p.y+6.45,q.z-sign*4*Math.sin(q.a),.43,.19,2,p.a)
+   }
+  }
  }
  // Wind-cut spurs follow the same crest at different elevations.
  // Keep their random stream separate from the roadside objects.
@@ -124,10 +153,13 @@ export function environment(t){
   const l=t.w+3.4+R()**2*17,p=t.at(d,l*s),{x,z}=p,y=p.y+relief(d,l*s)-.16
   if(coast&&s<0)continue
   let r=R(),h=2.9+R()*4.2
-  if(pine&&r<.55){
+  if(t.id===4&&r<.53){
+    put('trunk',0x472724,x,y+h*.27,z,.27,h*.72,.27)
+    for(let j=0;j<4;j++)put('blossom',j%2?0xffb6d1:0xffe2ea,x+Math.cos(j*2)*1.34,y+h*(.58+.08*j),z+Math.sin(j*2)*1.34,5.3,4.25,5.3,R()*6)
+  }else if(pine&&r<.55){
     h*=1.76
     put('trunk',0x644538,x,y+h*.35,z,.16,h*.76,.16)
-    put('pine',0xdfe6d7,x,y+h*.476,z,h*.62,h,h*.62,R()*6)
+    put('pine',t.id===3?0xffffff:0xdfe6d7,x,y+h*.476,z,h*.62,h,h*.62,R()*6)
   }else if(r<.14&&!pine){
     put('cactus',R()<.4?0x91a57e:0xc6cf9b,x,y,z,h,h,h,R()*6,(R()-.5)*.09)
   }else if(r<.52){
@@ -240,7 +272,7 @@ export function environment(t){
     chunk.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);if(type==='post')posts[i>>1].parts.push([mesh,i,matrix])})
     mesh.castShadow=type!=='grass'&&type!=='stone';mesh.receiveShadow=true
     mesh.computeBoundingSphere();mesh.userData.kind=type
-    mesh.userData.range=({grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
+    mesh.userData.range=({building:320,light:330,blossom:185,grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
     group.add(mesh)
    }
  }

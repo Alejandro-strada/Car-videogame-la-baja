@@ -3,7 +3,7 @@ import * as T from 'three'
 import {route,initial,cars,step} from './sim.mjs'
 import {grid,advance,rank} from './race.mjs'
 import {raceView} from './rivals.js'
-for(let id=0;id<3;id++){
+for(let id=0;id<6;id++){
  const t=route(id)
  for(let car=0;car<4;car++){
   let last=1e9
@@ -31,4 +31,4 @@ r.draw(null,[],s,.05);assert(scene.children[0].position.y>y)
 for(let i=0;i<180;i++)r.draw(null,[],s,1/60)
 assert.equal(scene.children.length,0);r.clear(world);assert(!post.broken)
 mesh.getMatrixAt(1,tmp);assert.equal(tmp.elements[0],1)
-console.log('48 races, impact, animation, cleanup and post restoration OK')
+console.log('96 races, impact, animation, cleanup and post restoration OK')

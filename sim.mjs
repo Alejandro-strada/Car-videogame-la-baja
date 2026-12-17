@@ -8,6 +8,10 @@ export const tracks=[
  {name:'Los Cardones',zone:'San Felipe',level:'Fácil',w:8.5,seed:124,sky:[0,2,0,1,0],points:[[0,0],[0,-220],[65,-364],[265,-495],[481,-450],[610,-275],[595,-120],[400,96],[391,271],[213,385],[40,294]]},
  {name:'Costa Brava',zone:'Ensenada',level:'Media',w:7.6,seed:586,sky:[1,0,2,0,1],points:[[0,0],[0,-190],[75,-310],[32,-461],[92,-595],[330,-664],[500,-572],[545,-340],[363,-275],[354,-80],[512,-18],[674,192],[527,358],[291,290],[114,390],[10,235]]},
  {name:'Sierra Roja',zone:'San Pedro Mártir',level:'Difícil',w:7,seed:292,sky:[2,1,0,1,2],points:[[0,0],[0,-180],[-122,-290],[-113,-455],[97,-611],[180,-492],[105,-328],[232,-227],[358,-485],[554,-559],[688,-435],[500,-215],[724,-110],[779,83],[595,160],[400,16],[256,176],[442,372],[365,516],[91,448],[-111,277]]}]
+tracks.push(
+ {name:'Alpes Blancos',zone:'Suiza · Nieve',level:'Difícil',w:8.4,seed:901,sky:[1,0,2,1,0],traction:.76,points:[[0,0],[0,-240],[130,-380],[310,-335],[410,-472],[560,-394],[542,-146],[720,-54],[695,208],[522,267],[401,82],[292,139],[310,334],[123,390],[12,236]]},
+ {name:'Monte Sakura',zone:'Japón · Bosque',level:'Media',w:7.9,seed:477,sky:[0,1,0,2,0],traction:.95,points:[[0,0],[0,-198],[122,-287],[265,-177],[360,-303],[554,-356],[674,-217],[589,-75],[671,120],[512,300],[330,263],[245,88],[146,179],[73,294],[0,201]]},
+ {name:'Ruta Nocturna',zone:'Italia · Asfalto',level:'Difícil',w:8,seed:391,sky:[0,1,0,2,0],traction:1.17,points:[[0,0],[0,-278],[144,-426],[381,-401],[566,-284],[515,-113],[688,26],[609,212],[403,137],[253,242],[115,319],[8,194]]})
 export const TAU=2*Math.PI,clamp=(n,l=0,h=1)=>Math.min(h,Math.max(l,n)),mix=(a,b,t)=>a+(b-a)*t,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function rng(s){return ()=>((s=Math.imul(1664525,s)+1013904223>>>0)/4294967296)}
 export function route(id){
@@ -16,7 +20,7 @@ export function route(id){
  const L=curve.getLength(),n=Math.round(L/2),ds=L/n
  const list=Array.from({length:n},(_,i)=>{
    let p=curve.getPointAt(i/n),v=curve.getTangentAt(i/n),a=i/n*TAU
-   p.y=([4,3,14][id]*Math.sin(a*2)+[1.8,2.4,4][id]*Math.sin(a*5)+1.2*Math.sin(9*a))
+   p.y=([4,3,14,19,9,4][id]*Math.sin(a*2)+[1.8,2.4,4,5,3,1][id]*Math.sin(a*5)+1.2*Math.sin(9*a))
    return {x:p.x,y:p.y,z:p.z,a:Math.atan2(v.x,-v.z)}
  })
  function at(d,r=0){
@@ -38,7 +42,7 @@ export function reset(s){
 // The body rotates faster than the velocity vector when the rear tires slide.
 export function step(s,t,c,input,h){
  const {gas,brake,hand,turn}=input,{wet,dust}=forecast(t,s.d)
- const grip=c.grip*(1-.32*wet-.19*dust),off=Math.abs(s.r)>t.w-.45
+ const grip=c.grip*(t.traction??1)*(1-.32*wet-.19*dust),off=Math.abs(s.r)>t.w-.45
  s.off=off;s.time+=h
  s.steer=mix(s.steer,turn,1-Math.exp(-h*(turn?7:11)))
  const speed=Math.abs(s.v),sliding=hand&&speed>5,against=s.slip*s.steer<-.01
