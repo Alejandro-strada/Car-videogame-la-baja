@@ -102,7 +102,7 @@ export function createView(canvas,rain){
   }
   let focus=car.group.position.clone()
   if(show){
-   let spin=-.88+.21*Math.sin(clock*.47),dist=camera.aspect<1?9:7.88*Math.max(1,1.69/camera.aspect)
+   let spin=-.78+.24*Math.sin(clock*.47),dist=camera.aspect<1?Math.max(9,6.14/camera.aspect):7.88*Math.max(1,1.69/camera.aspect)
    if(podium){
     const ease=1-Math.exp(-finale*.82)
     spin=-1.64+.94*ease+.24*Math.sin(finale*.47)
@@ -145,7 +145,7 @@ export function createView(canvas,rain){
   ambient.color.set(0xfff4ec).lerp(blue,wet)
   uniforms.wet.value=wet;uniforms.dust.value=dust
   scene.fog.color.copy(day).lerp(sunsetFog,dusk*.66).lerp(blue,wet).lerp(gold,dust)
-  scene.fog.density=.00165+wet*.0045+dust*.013
+  scene.fog.density=.00117+wet*.0045+dust*.013
   world.road.color.copy(world.dry).lerp(world.mud,wet);world.road.roughness=.93-.73*wet
   if(!show)tracks(s,p,a)
   if(!show){

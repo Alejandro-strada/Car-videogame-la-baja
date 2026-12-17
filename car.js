@@ -15,18 +15,18 @@ export function vehicle(model){
  group.add(body)
  const mat=(color,metalness=.12,roughness=.45)=>new T.MeshStandardMaterial({color,metalness,roughness})
  const R=rng(id+3),pi=Math.PI,{sin,cos}=Math,lights=[]
- const paint=new T.MeshPhysicalMaterial({color:mustang?0x73744a:[0x788346,0xc31308,0xe78112][id],metalness:.62,roughness:.194,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
+ const paint=new T.MeshPhysicalMaterial({color:mustang?0x667042:[0x788346,0xc31308,0xe78112][id],metalness:.54,roughness:.237,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
  const dark=mat(0x111315,.33,.32),steel=mat(0x908e88,.83,.27),chrome=mat(0xeeeeea,.937,.14),rubber=mat(0x171619,.02,.89),black=mat(0x060606,0,.81),ivory=mat(0xffedd4)
  const glass=new T.MeshPhysicalMaterial({color:0x102128,metalness:.36,roughness:.091,clearcoat:1,clearcoatRoughness:.07,transparent:true,opacity:.803,side:T.DoubleSide,depthWrite:false})
  const accent=it?ivory:dark;dark.side=black.side=ivory.side=T.DoubleSide
  const lens=tex(256,256,g=>{
   let b=g.createRadialGradient(114,113,1,126,126,149)
-  b.addColorStop(0,'white');b.addColorStop(.48,'#ffdc96');b.addColorStop(.89,'#915a2d');b.addColorStop(1,'#160e08')
+  b.addColorStop(0,'white');b.addColorStop(.28,'#ffdb78');b.addColorStop(.76,'#cf631a');b.addColorStop(.97,'#371909');b.addColorStop(1,'#160e08')
   g.fillStyle=b;g.fillRect(0,0,256,256)
   for(let i=0;i<256;i+=7){g.fillStyle='#4d24143f';g.fillRect(i,0,2,256);g.fillStyle='#ffffff33';g.fillRect(0,i,256,1)}
  })
  function lamp(c,e,p){return new T.MeshStandardMaterial({color:c,emissive:e,emissiveMap:lens,emissiveIntensity:p,roughness:.16,metalness:.23})}
- const tail=lamp(0x950600,0xff1304,1.1),amber=lamp(0xd75103,0xef5802,.7),head=lamp(0xfde1b2,0xffb352,1.74)
+ const tail=lamp(0x950600,0xff1304,1.1),amber=lamp(0xd75103,0xef5802,.7),head=lamp(0xae7435,0xff9a34,2.1)
  const flare=tex(128,128,g=>{
   let b=g.createRadialGradient(64,64,0,64,64,64)
   for(let [p,c] of [[0,'white'],[.17,'#ffffff83'],[.5,'#ffffff21'],[1,'#ffffff00']])b.addColorStop(p,c)
@@ -74,9 +74,9 @@ export function vehicle(model){
  const l=mustang?2.415:[2.37,2.015,2.185][id],w=[.963,.866,.906][id],ax=[1.395,1.215,1.245][id],h=[1.345,1.395,1.30][id]
  const front=[-.82,-.95,-.565][id],topA=[-.153,-.42,.088][id],topB=mustang?.546:[.67,.67,.605][id],back=mustang?1.98:[1.87,1.245,1.86][id]
  const bell=(x,k)=>Math.exp(-((x/k)**2))
- const width=z=>w-.043+.056*bell(Math.abs(z)-ax,.54)-.062*(Math.abs(z)/l)**9
- const hip=z=>.909+.046*z/l+.055*bell(Math.abs(z)-ax,.46)-.028*(Math.abs(z)/l)**10+(jp?-.118*clamp(-z/l)**3:it?.021:0)
- const bonnet=(z,u)=>hip(z)+.035*(1-u*u)+.043*bell(Math.abs(u)-.85,.128)*bell(Math.abs(z)-ax,.77)+.022*bell(u,.53)*clamp(-z/l)
+ const width=z=>w-.043+(mustang?.092:.062)*bell(Math.abs(z)-ax,.54)-.062*(Math.abs(z)/l)**9
+ const hip=z=>.909+(mustang?.049*bell(z-ax,.64)+.028*bell(z+ax,.54):0)+.046*z/l+.055*bell(Math.abs(z)-ax,.46)-.028*(Math.abs(z)/l)**10+(jp?-.118*clamp(-z/l)**3:it?.021:0)
+ const bonnet=(z,u)=>hip(z)+.035*(1-u*u)+(mustang?.034*bell(u,.41)*bell(z+1.48,.74):0)+.043*bell(Math.abs(u)-.85,.128)*bell(Math.abs(z)-ax,.77)+.022*bell(u,.53)*clamp(-z/l)
  const topWidth=z=>width(z)-.061
  const arch=z=>{let d=Math.abs(Math.abs(z)-ax);return d<.458?.392+.463*Math.sqrt(1-(d/.458)**2):.285+.108*(z/l)**6}
  function side(z,y,s,offset=0){
@@ -109,6 +109,7 @@ export function vehicle(model){
   trace(f=>{let z=mix(-l+.05,front+.06,f),u=.74;return [s*topWidth(z)*u,bonnet(z,u)+.002,z]},.004,dark)
   if(!usa)grid(52,5,(f,v)=>{let z=mix(-l+.035,front,f),u=.18+v*.145;return [s*topWidth(z)*u,bonnet(z,u)+.003,z]},accent)
  }
+ const visorGlass=mat(0x82959b,.89,.065)
  const roofW=w-(it?.221:.27),glassW=w-.134
  function roof(f,u){
   let z=mix(topA,topB,f),x=u*2-1
@@ -137,13 +138,19 @@ export function vehicle(model){
   }
   for(let u of [0,1])trace(f=>P(f,u),.015,chrome)
   trace(u=>P(it?.611:.575,u),.024,black);trace(u=>P(1-wide,u),.012,chrome)
-  if(usa&&!mustang)for(let k=0;k<5;k++)trace(f=>{let p=P(.802+.124*f,.21+k*.102);p[0]+=.013*s;return p},.016,dark)
+  if(usa)for(let k=0;k<5;k++)trace(f=>{let p=P(.802+.124*f,.21+k*.102);p[0]+=.013*s;return p},.016,dark)
   let z=it?.29:.51
   box(...side(z,.815,s,.02),.036,.025,.182,chrome,.012);cyl(...side(z,.764,s,.01),.018,.015,chrome,'x',body,12)
   let Z=front+.24
   curve([[s*(w-.07),.91,Z],[s*(w+.032),1.01,Z-.02],[s*(w+.104),1.025,Z]],.014,chrome)
+  if(mustang){
+   cyl(s*(w+.093),1.034,Z,.082,.066,chrome)
+   ring(s*(w+.093),1.034,Z+.033,.074,.006,steel)
+   cyl(s*(w+.093),1.034,Z+.034,.069,.004,visorGlass)
+  }else{
   box(s*(w+.093),1.028,Z,.177,.108,.128,usa?chrome:paint,.051)
   box(s*(w+.093),1.028,Z+.059,.152,.084,.012,steel,.006)
+  }
   box(s*.371,.926,.306,.405,.391,.16,black,.078).rotation.x=.17
   box(s*.371,1.116,.338,.245,.17,.135,dark,.056)
  }
@@ -163,7 +170,23 @@ export function vehicle(model){
  box(0,.969,front+.178,1.37,.089,.29,dark,.04)
  ring(-.36,1.03,front+.358,.144,.016,dark).rotation.x=-.28
  for(let i=0;i<2;i++)curve([[-.59+.69*i,.949,front-.01],[-.416+.67*i,.99,front+.028],[.031+.68*i,.98,front+.043]],.009,dark)
- if(usa){
+ if(mustang){
+  // Ram-air inlet, black hood panel and retaining pins.
+  grid(58,24,(f,v)=>{
+   const z=mix(-l+.018,front-.014,f),x=(v-.5)*(.63+.23*f)
+   return [x*topWidth(z),bonnet(z,x)+.005,z]
+  },dark)
+  box(0,1.023,-1.49,.586,.128,.934,dark,.048).rotation.x=.021
+  box(0,1.038,-1.959,.51,.074,.027,black,.013)
+  box(0,1.038,-1.976,.016,.079,.008,steel,.003)
+  for(let s of [-1,1]){
+   const x=s*.469,z=-2.115,y=bonnet(z,x/topWidth(z))
+   cyl(x,y+.008,z,.039,.012,chrome,'y')
+   cyl(x,y+.026,z,.011,.04,steel,'y')
+   ring(x,y+.036,z,.018,.003,chrome).rotation.x=pi/2
+   curve([[x,y+.03,z],[x+s*.044,y+.042,z-.045],[x+s*.073,y+.009,z-.116]],.002,steel)
+  }
+ }else if(usa){
   box(0,.979,-1.45,.49,.077,.87,dark,.036)
   box(0,1.012,-1.68,.479,.09,.457,dark,.041)
   box(0,1.013,-1.906,.423,.054,.009,black,.004)
@@ -175,7 +198,17 @@ export function vehicle(model){
   box(0,y,z+.009*s,W-.066,rear?.316:.293,.093,chrome,.041)
   box(0,y,z+.033*s,W-.094,rear?.286:.27,.071,black,.035)
   if(!rear){
-   for(let i=-4;i<=4;i++)box(0,y+.027*i,z-.07,W-.164,.007,.014,steel)
+   const meshMetal=mat(0x272421,.57,.39)
+   for(let i=-4;i<=4;i++)box(0,y+.027*i,z-.07,W-.164,.005,.014,meshMetal)
+   if(mustang){
+    // Wrap the leading edge around both outboard lights.
+    for(const q of [-1,1]){
+     curve([[0,y+.147,z-.09],[q*.52,y+.147,z-.096],[q*.784,y+.134,z-.108],[q*.823,y,z-.099],[q*.78,y-.136,z-.098],[q*.54,y-.15,z-.094],[0,y-.144,z-.088]],.011,chrome)
+     box(q*.336,.35,z-.045,.486,.098,.06,black,.028)
+     box(q*.75,.365,z-.049,.133,.063,.061,amber,.014)
+     box(q*.825,.543,z+.202,.026,.061,.164,amber,.01)
+    }
+   }
    for(let j=-15;j<=15;j++)box(j*.046,y,z-.074,.006,.232,.012,dark)
   }
   let Y=rear?.483:jp?.401:.448
@@ -197,13 +230,13 @@ export function vehicle(model){
    const x=s*(width(-l)-.201-j*.24),y=jp?.605:.663
    cyl(x,y,-l-.083,.125,.072,dark)
    ring(x,y,-l-.121,.109,.012,chrome)
-   cyl(x,y,-l-.116,.099,.016,head)
+   shell(x,y,-l-.12,.101,.101,.024,head)
    for(let k=-4;k<=4;k++){
     let len=Math.sqrt(.098**2-(k*.019)**2)
-    box(x+k*.019,y,-l-.127,.002,len*2,.003,steel)
+    box(x+k*.019,y,-l-.142+.009*(k/4)**2,.0014,len*2,.002,steel)
    }
    ring(x,y,-l-.126,.093,.004,steel)
-   light(x,y,-l-.156,.74,true)
+   light(x,y,-l-.159,.53,true)
   }
   if(usa){
    for(let j=0;j<3;j++){
@@ -230,6 +263,16 @@ export function vehicle(model){
   for(let [r,len,m,d] of [[.067,.42,steel,-.056],[.061,.011,black,.158]])cyl(X,.304,l+d,r,len,m)
   ring(X,.304,l+.162,.063,.005,chrome)
  }
+ if(mustang){
+  box(0,.367,l+.013,1.45,.156,.112,paint,.042)
+  // Central fuel cap and chrome surround under the trunk lettering.
+  cyl(0,.656,l+.084,.097,.038,steel)
+  ring(0,.656,l+.109,.086,.009,chrome)
+  cyl(0,.656,l+.109,.073,.01,black)
+  ring(0,.656,l+.119,.061,.003,chrome)
+  for(let i=-1;i<=1;i++)box(.024*i,.656,l+.122,.019,.071,.005,[amber,ivory,visorGlass][i+1]).rotation.z=-.23
+  for(let x of [-.347,.347])cyl(x,.36,l+.069,.032,.024,ivory)
+ }
  if(jp){
   box(0,.995,l-.034,1.718,.048,.198,dark,.017).rotation.x=-.34
   for(let x of [-.621,.621])box(x,.954,l-.066,.041,.137,.123,dark,.009)
@@ -246,8 +289,9 @@ export function vehicle(model){
   g.font='900 107px monospace';g.fillText(mustang?'BOSS 429':'BS – 0'+data.year%100,240,131,413)
   for(let x of [28,452])for(let y of [28,128]){g.beginPath();g.arc(x,y,6,0,TAU);g.fill()}
  })
- box(0,.653,l+.081,.465,.169,.025,chrome,.009)
- add(new T.PlaneGeometry(.452,.147),new T.MeshStandardMaterial({map:plate,roughness:.47}),0,.653,l+.096)
+ const plateY=mustang?.369:.653
+ box(0,plateY,l+.081,.465,.169,.025,chrome,.009)
+ add(new T.PlaneGeometry(.452,.147),new T.MeshStandardMaterial({map:plate,roughness:.47}),0,plateY,l+.096)
  const roundel=tex(512,512,g=>{
   g.fillStyle='#fff3cc';g.beginPath();g.arc(256,256,254,0,TAU);g.fill()
   g.strokeStyle='#231e1b';g.lineWidth=7;g.beginPath();g.arc(256,256,240,0,TAU);g.stroke()
@@ -265,6 +309,12 @@ export function vehicle(model){
   grid(28,24,(v,u)=>side(.022-(u-.5)*s*.47,.642+(v-.5)*.47,s,.005),decal)
  }
  const dirt=tex(1024,256,g=>{
+   const grit=rng(1969)
+   for(let i=0;i<3300;i++){
+    const x=grit()**2,y=grit()**1.55,r=.45+grit()**5*6
+    g.fillStyle=grit()<.58?'#ca8c47cc':'#472b13e0'
+    g.beginPath();g.ellipse((grit()<.5?x:1-x)*1024,256-y*251,r*1.4,r,-.46,0,TAU);g.fill()
+   }
    let grad=g.createLinearGradient(0,0,0,256);grad.addColorStop(0,'#6c462400');grad.addColorStop(.57,'#bb8b5422');grad.addColorStop(1,'#ba925d9c')
    g.fillStyle=grad;g.fillRect(0,0,1024,256)
    for(let i=0;i<7800;i++){
@@ -274,8 +324,15 @@ export function vehicle(model){
  })
  const grime=new T.MeshStandardMaterial({map:dirt,transparent:true,depthWrite:false,side:T.DoubleSide,roughness:1})
  for(let s of [-1,1]){
-  let o=grid(14,72,(v,u)=>side((2*u-1)*(ax-.467),mix(.304,.739,v),s,.008),grime)
+  let o=grid(14,72,(v,u)=>side((2*u-1)*(ax-.467),mix(.304,.84,v),s,.012),grime)
   o.renderOrder=2
+  for(const z0 of [-ax,ax]){
+   const lip=grid(12,54,(v,u)=>{
+    const a=.11+u*(pi-.22),z=z0+.458*cos(a)
+    return side(z,mix(.392+.463*sin(a),hip(z)-.054,v),s,.012)
+   },grime)
+   lip.renderOrder=2
+  }
  }
  // Tire tread, bead rings, ventilated brake disc, wheel nuts and inset spokes.
  const sidewall=tex(512,512,g=>{
@@ -291,18 +348,20 @@ export function vehicle(model){
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let hub=new T.Group();hub.position.set(s*(w-.098),.382,z);group.add(hub)
   let tire=new T.Group();hub.add(tire);wheels.push({hub,tire,front:z<0})
-  const face=s*.14
+  if(mustang){tire.scale.set(1.04,1.064,1.064);hub.position.y=.404}
   function rim(y,r,t,m){ring(s*y,0,0,r,t,m,tire).rotation.y=pi/2}
   cyl(0,0,0,.374,.226,rubber,'x',tire,64)
   rim(.087,.317,.057,rubber);rim(.119,.264,.027,rubber)
   for(let j of [0,1,2])rim(.143,.292+j*.012,.003,dark)
-  for(let j=0;j<44;j++)for(let k of [-1,1]){
-   let a=TAU*(j+.17*k)/44
-   box(k*.062,.372*cos(a),.372*sin(a),.129,.017,.033,rubber,0,tire).rotation.set(a,.17*k,0)
+  for(let j=0;j<38;j++)for(let k of [-1,1]){
+   const a=TAU*(j+.18*k)/38
+   box(k*.042,.374*cos(a),.374*sin(a),.092,.024,.042,rubber,0,tire).rotation.set(a,.28*k,0)
+   const b=a+.04*k
+   box(k*.113,.356*cos(b),.356*sin(b),.072,.034,.044,rubber,0,tire).rotation.set(a,.12*k,-.44*k)
   }
   cyl(s*.108,0,0,.241,.077,black,'x',tire)
   cyl(s*.148,0,0,.171,.019,steel,'x',tire)
-  rim(.148,.223,.018,chrome);rim(.166,.204,.006,alloy)
+  rim(.16,.234,.007,steel);rim(.148,.223,.018,chrome);rim(.166,.204,.006,alloy)
   let n=it?8:jp?6:5
   for(let j=0;j<n;j++){
    let a=TAU*j/n

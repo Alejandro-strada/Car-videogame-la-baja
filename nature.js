@@ -9,7 +9,9 @@ export function cliff(detail){
    let x=a.getX(i),y=a.getY(i),z=a.getZ(i)
    let power=v=>Math.sign(v)*Math.pow(Math.abs(v),.61)
    let n=.92+.076*Math.sin(x*8+y*2)*Math.sin(z*11-y*3)+.061*Math.cos(y*29+z*2)+.043*Math.sin(16*x+34*z)
-   a.setXYZ(i,n*power(x)*(1-y*.175)+y*.112,n*power(y),n*power(z)*(1-y*.194))
+   // Keep sharp strata on the walls, soften vertical displacement at the crest.
+   const height=.98+.042*Math.sin(4*x+3*z)+.034*Math.cos(7*z-2*x)+.18*(n-.92)
+   a.setXYZ(i,n*power(x)*(1-y*.175)+y*.112,height*power(y),n*power(z)*(1-y*.194))
    uv.setXY(i,uv.getX(i)*(detail>14?6:2),uv.getY(i)*(detail>14?3:1))
  }
  o.computeVertexNormals();return o

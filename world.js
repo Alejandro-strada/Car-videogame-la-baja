@@ -83,21 +83,41 @@ export function environment(t){
  function put(key,color,x,y,z,w,h,d,a=0,b=0){
    let list=batches[key]??(batches[key]=[]);list.push([new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,-a,b,'YXZ')),new T.Vector3(w,h,d)),new T.Color(color).multiplyScalar(.72+R()*.35)])
  }
- // Layered ridges around the horizon.
+ // Wind-cut spurs follow the same crest at different elevations.
+ // Keep their random stream separate from the roadside objects.
+ const ridges=rng(371+t.id),steps=19
  for(let row=0;row<3;row++){
-  let pos=[],idx=[],uv=[],col=[],n=740
+  const pos=[],idx=[],uv=[],col=[],n=960
+  const rockColor=new T.Color(pine?0xafa79d:coast?0xf1c8a3:0xffae79)
+  const count=8+row*3
+  const peaks=Array.from({length:count},(_,k)=>({
+   angle:TAU*(k+.25+ridges()*.52)/count,span:.09+ridges()*.23,height:42+ridges()*107
+  }))
   for(let i=0;i<=n;i++){
-   let a=i/n*TAU,H=76+row*38+30*Math.sin(a*7+row)+17*Math.sin(a*16+row)+8*Math.cos(a*42)+4*Math.cos(a*79)+5*R()
-   if(coast&&Math.cos(a)<-.55)H*=.13+.87*clamp((Math.cos(a)+.87)/.32)
-   for(let j=0;j<=6;j++){
-    let r=625+row*118+j*32+R()*9+12*Math.sin(32*a+j*.17),k=i*7+j
-    pos.push(291+Math.cos(a)*r,-42+H*j/6+R()*(13-j*1.9)+10*Math.sin(a*29+row)*Math.sin(j*.45)+4*Math.sin(a*132+row),Math.sin(a)*r-83)
-    uv.push(i/14,j/3);col.push(...new T.Color(pine?0xbeada0:0xffc193).multiplyScalar(.52+R()*.48+j*.061).toArray())
-    if(i&&j)idx.push(k-8,k-7,k,k-8,k,k-1)
+   const a=(i%n)/n*TAU,phase=a+row*1.25
+   let peak=0
+   for(const q of peaks)peak=Math.max(peak,q.height*Math.exp(-2.5*(wrap(a-q.angle)/q.span)**2))
+   const cut=coast?.08+.92*clamp((Math.cos(a)+.87)/.36):1
+   const H=(74+row*44+peak+9*Math.sin(phase*64)+14*Math.sin(phase*11)+9*Math.cos(phase*35)+5*Math.sin(phase*92)+3*Math.cos(phase*233))*cut
+   for(let j=0;j<=steps;j++){
+    const f=j/steps,k=i*(steps+1)+j,vein=phase+.06*f+.009*Math.sin(phase*18+f*7)
+    const ravine=Math.abs(Math.sin(vein*42+1.15*Math.sin(vein*17)))**.7
+    const rib=ravine*32+10*Math.sin(vein*104)+5*Math.sin(vein*216)+3*Math.cos(vein*371)
+    const r=604+row*160+f*195+rib*(1-.73*f)+18*Math.sin(phase*13+f*2)
+    const y=-45+H*f+(20-rib)*Math.sin(f*Math.PI)*.86*cut+2*Math.sin(phase*311+j*4)
+    pos.push(291+Math.cos(a)*r,y,Math.sin(a)*r-83)
+    uv.push(i/10+f*.29,y/57)
+    const strata=.82+.13*Math.sin(y*.27+phase*7)+.07*Math.cos(y*.61+phase*19)
+    col.push(...rockColor.clone().multiplyScalar(strata*(1.46-.66*ravine+.4*f)).toArray())
+    if(i&&j)idx.push(k-steps-2,k-steps-1,k,k-steps-2,k,k-1)
    }
   }
-  let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals()
-  let ridge=stoneMaterial();ridge.vertexColors=true;add(geo,ridge).userData.kind='ridge'
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
+  geo.setIndex(idx);geo.computeVertexNormals()
+  const ridge=stoneMaterial();ridge.vertexColors=true;add(geo,ridge).userData.kind='ridge'
  }
  const ochre=pine?0xd7c6bb:coast?0xffe5c0:0xffbc88
  for(let s of [-1,1])for(let d=1;d<t.L;d+=1.07+R()*1.69){
@@ -133,6 +153,16 @@ export function environment(t){
  for(let i=0;i<t.L*2.77;i++){
    let d=R()*t.L,u=(R()<.5?1:-1)*(t.w+.3+R()*(coast?1.9:4)),p=t.at(d,u),k=.023+R()**3*.167
    put('stone',R()<.5?0x9c6040:0xdeb27c,p.x,p.y+relief(d,u),p.z,k,k*.63,k,R())
+ }
+ // Loose gravel collects along the shoulders and in broken patches.
+ const grit=rng(t.seed+89)
+ for(let i=0;i<t.L*.72;i++){
+  const d=grit()*t.L,sgn=grit()<.5?-1:1,edge=t.w*(.56+.44*grit())
+  for(let j=0;j<6;j++){
+   const u=sgn*(edge+grit()*.88),p=t.at(d+grit()*2.8,u)
+   const k=.012+.058*grit()**3*clamp(Math.abs(u)/t.w)
+   put('stone',grit()<.53?0x966748:0xd2a271,p.x,p.y+.005,p.z,k,k*.44,k*.76,grit()*6)
+  }
  }
  function sign(text,bg,fg,w,h,checker=false){
   let map=tex(w,h,(g,W,H)=>{

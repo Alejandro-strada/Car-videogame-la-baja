@@ -45,15 +45,18 @@ export function skyDome(){
    col=mix(col,vec3(.97,.8,.65),smoothstep(.518,.804,f)*smoothstep(.05,.25,y));
    col=mix(vec3(1.15,.79,.47),col,smoothstep(.0,.18,y));
    float cloud=smoothstep(.42,.77,f)*smoothstep(.025,.17,y);
-   vec3 sunset=mix(vec3(1.86,.65,.24),vec3(.018,.111,.17),smoothstep(.015,.475,y));
+   vec3 sunset=mix(vec3(1.86,.65,.24),vec3(.015,.098,.165),smoothstep(.016,.32,y));
    sunset=mix(sunset,vec3(.43,.24,.24)+vec3(1.35,.49,.14)*pow(light,6.),cloud);
    col=mix(col,sunset,dusk*.88);
-   col+=dusk*vec3(1.,.41,.09)*(1.4*pow(light,40.)+2.8*pow(light,400.));
+   col+=dusk*vec3(1.,.41,.09)*(1.09*pow(light,40.)+2.8*pow(light,400.));
    col+=vec3(1.,.62,.23)*(.38*pow(light,12.)+1.61*pow(light,230.))+vec3(14.,10.,5.)*smoothstep(.99961,.9998,light);
    vec3 clouds=vec3(.2+.46*f+.56*smoothstep(.29,.74,f));
    col=mix(col,vec3(.18,.25,.33)*(.12+clouds.g*1.36)+.26*exp(-y*12.),wet);
    col=mix(col,vec3(.56,.651,.71),wet*(1.-smoothstep(.03,.25,y))*.91);
    col=mix(col,vec3(1.,.54,.205)*(.78+.45*clouds.g),dust*.97);
+   // Blend distant crests into the weather instead of outlining them in fog.
+   col=mix(col,vec3(.527,.624,.701),wet*.88*(1.-smoothstep(.02,.37,y)));
+   col=mix(col,vec3(.768,.445,.191),dust*.87*(1.-smoothstep(.0,.42,y)));
    gl_FragColor=vec4(col,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -74,19 +77,27 @@ export function terrain(t){
   sh.fragmentShader='varying vec3 routePoint;uniform float time;uniform vec4 lampFrame;uniform float glow;uniform float moisture; uniform sampler2D sand,verge;\n'+sh.fragmentShader
    .replace('#include <map_fragment>',`
     vec2 q=vMapUv;
-    float shift=.013*sin(q.y*1.12)+.024*sin(q.y*.41);
+    // Break up repeating tiles with soil sampled in world coordinates.
+    vec2 ground=routePoint.xz;
+    vec3 macro=texture2D(sand,ground*.037).rgb;
+    float shift=.012*sin(q.y*1.12)+.018*sin(q.y*.41)+.033*(macro.g-.12);
     float r=q.x+shift;
     vec3 soil=texture2D(sand,q*vec2(3.7,3.9)).rgb;
     vec3 detail=texture2D(map,q*vec2(5.2,5.2)).rgb;
     vec3 large=texture2D(map,q*.79).rgb;
-    float line=abs(fract((r-.088)*3.)-.5);
-    float rut=1.-smoothstep(.019,.118,abs(line-.17));
-    float grooves=sin(r*2380.+q.y*.3)*sin(r*851.+q.y*.6);
-    float roughEdge=smoothstep(.29,.5,abs(q.x-.5)+.041*sin(q.y*2.8)+.22*(soil.g-.11));
+    float lane=abs(fract((r-.012)*3.)-.5);
+    float line=lane-.165;
+    float rut=1.-smoothstep(.018,.105,abs(line));
+    float grooves=sin(r*1360.+q.y*.3)*sin(r*851.+q.y*.6);
+    float vergeWidth=abs(q.x-.5)+.027*sin(q.y*2.8)+.34*(macro.g-.11)+.21*(soil.g-.11);
+    float roughEdge=smoothstep(.28,.49,vergeWidth);
+    float tread=smoothstep(.25,.77,abs(sin(q.y*169.+abs(line)*32.)))*(1.-smoothstep(.002,.005,fwidth(q.y)));
     float pools=.5+.21*sin(q.y*12.2+sin(q.x*36.))+.16*sin(q.x*31.+q.y*19.)+.15*cos(q.y*8.7-q.x*14.3)+.09*cos(q.x*59.+q.y*43.);
     float puddle=moisture*smoothstep(.49,.91,pools+.089*rut+(large.g-.118)*2.1);
     vec3 clay=mix(detail,soil,.22+.29*roughEdge)*clamp(.71+large.g*2.8,.7,1.34);
-    clay*=1.-rut*(.189+.067*grooves)-.37*puddle;
+    clay*=clamp(.76+1.96*macro.g,.74,1.39);
+    clay*=1.-rut*(.23+.067*grooves+.105*tread)-.37*puddle;
+    clay*=1.+.105*smoothstep(.05,.12,abs(line))-.14*roughEdge;
     clay=mix(clay,texture2D(verge,q*vec2(1.9,2.1)).rgb,roughEdge*.83);
     diffuseColor.rgb*=clay;
    `)
@@ -96,6 +107,7 @@ export function terrain(t){
    .replace('#include <normal_fragment_maps>',`
     vec3 mapN=texture2D(normalMap,vNormalMapUv*vec2(5.2,5.2)).xyz*2.-1.;
     mapN.xy*=normalScale*(1.-.96*puddle)*(.82+roughEdge*.56);
+    mapN.x+=sign(lane-.165)*sign(fract((r-.012)*3.)-.5)*rut*(1.-rut)*.53*(1.-puddle);
     // Expanding rings anchored to the track, with independent timing per cell.
     if(puddle>.04){
      vec2 cell=routePoint.xz*3.7;
