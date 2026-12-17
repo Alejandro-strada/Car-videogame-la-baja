@@ -1,4 +1,12 @@
 import {catalog,finishes,setup,owned,profile,save,tune,reward,level} from './garage.mjs'
+import {controls as inputDevice} from './inputs.mjs'
+let touchMode=matchMedia('(any-pointer:coarse)').matches?1:0
+try{touchMode=Number(localStorage.getItem('baja-touch')??touchMode)}catch{}
+function touchUI(){
+ document.body.classList.toggle('touch',!!touchMode)
+ document.body.classList.toggle('wheel',touchMode===2)
+}
+touchUI()
 let spec
 const roster=[3,0,1,2,4,5]
 import {grid,rank,advance,levels} from './race.mjs'
@@ -62,6 +70,7 @@ function engine(rpm,wet,gas){
  audio.noise.gain.setTargetAtTime(Math.abs(s.slip)*.51+wet*.23+Math.abs(s.v)*.002+Number(s.off)*.11,now,.05)
 }
 function page(name){
+ device.clear()
  mode=name;keys={}
  $('header').hidden=name==='run';$('brand').hidden=name!=='home';$('back').hidden=name!=='config'
  $('home').hidden=name!=='home';$('shade').hidden=$('config').hidden=name!=='config'
@@ -118,18 +127,39 @@ function start(){
  prev=performance.now()
 }
 function modal(type,title,html){
- keys={};dialog=type;$('overlay').hidden=false
+ device.clear();keys={};dialog=type;$('overlay').hidden=false
  $('card').innerHTML='<div class="between"><h2>'+title+'</h2><button id="x" class="mini" aria-label="Cerrar">'+icon('close')+'</button></div>'+html
- on('x',()=>type==='end'?config():close());sound()
+ $('card').scrollTop=0;on('x',()=>type==='end'?config():close());sound()
 }
 function close(){
  $('party').hidden=true;celebrate=false
  if(dialog==='end'){view.select(t,ci);$('overlay').classList.remove('results')}
  dialog='';$('overlay').hidden=true;keys={};prev=performance.now();sound()
 }
+const device=inputDevice(action=>{
+ if(mode==='replay'){if(action==='ok')$('skip').click();return}
+ if(dialog){
+  if(action==='cancel')$('x').click()
+  if(action==='ok'||action==='pause'){
+   if(dialog==='pause')$('resume').click()
+   else if(dialog==='end')($('nextStage')||$('again')).click()
+  }
+  return
+ }
+ if(mode==='run'){
+  if(action==='pause')pause()
+  if(action==='reset')resetCar()
+  if(action==='camera')cycleView()
+ }else if(action==='ok')mode==='home'?config():start()
+ else if(mode==='config'){
+  if(action==='up'||action==='down')change(true,action==='up'?-1:1)
+  if(action==='left'||action==='right')change(false,action==='left'?-1:1)
+ }
+})
 function controls(){
  const list=[['Acelerar','W','↑'],['Frenar y reversa','S','↓'],['Girar','A','D','←','→'],['Freno de mano','Espacio'],['Cambiar cámara','C'],['Mirar atrás','B'],['Volver a pista (+3 s)','R'],['Pausa y reinicio','Esc'],['Sonido','M']]
- modal('controls','Controles',list.map(([v,...keys])=>'<div class="line">'+v+'<div>'+keys.map(k=>'<kbd>'+k+'</kbd>').join('')+'</div></div>').join('')+'<p class="tip">Para derrapar, gira y toca Espacio al entrar en la curva. Suéltalo y gira suavemente al lado contrario. En lluvia, frena antes.</p>')
+ modal('controls','Controles','<button id="touchChoice" class="go">Táctil · '+['Desactivado','Flechas','Volante'][touchMode]+'</button><p class="tip">Mando · stick izquierdo para girar, RT/R2 para acelerar, LT/L2 para frenar, A/× para derrapar, Y/△ para cámara, LB/L1 para mirar atrás, X/□ para volver y Start para pausa.</p>'+list.map(([v,...keys])=>'<div class="line">'+v+'<div>'+keys.map(k=>'<kbd>'+k+'</kbd>').join('')+'</div></div>').join('')+'<p class="tip">Para derrapar, gira y toca Espacio al entrar en la curva. Suéltalo y gira suavemente al lado contrario. En lluvia, frena antes.</p>')
+ on('touchChoice',()=>{touchMode=(touchMode+1)%3;try{localStorage.setItem('baja-touch',touchMode)}catch{}touchUI();controls()})
 }
 function records(){
  modal('records','Récords',tracks.map((v,i)=>'<div class="caption" style="margin:2.8vh 0 .4vh">'+v.name+'</div>'+cars.map((c,j)=>'<div class="line">'+c.name+'<span>'+format(scores[scoreKey(i,j)])+'</span></div>').join('')).join(''))
@@ -201,9 +231,13 @@ window.addEventListener('keydown',e=>{
  }
  keys[k]=true
  if(k==='Escape'||k==='KeyP')pause()
- if(k==='KeyR'&&count<=0){reset(s);if(versus)for(let j=0;j<360;j++)advance(t,{...s,finished:true},bots,difficulty,1/120);view.clear();message('VUELTA A PISTA   +3 S')}
- if(k==='KeyC'){camera=(camera+1)%4;message(['CÁMARA TRASERA','COFRE','CÁMARA ALTA','PILOTO'][camera])}
+ if(k==='KeyR')resetCar()
+ if(k==='KeyC')cycleView()
 })
+function resetCar(){
+ if(count<=0){reset(s);if(versus)for(let j=0;j<360;j++)advance(t,{...s,finished:true},bots,difficulty,1/120);view.clear();message('VUELTA A PISTA   +3 S')}
+}
+function cycleView(){camera=(camera+1)%4;message(['CÁMARA TRASERA','COFRE','CÁMARA ALTA','PILOTO'][camera])}
 window.addEventListener('keyup',e=>{delete keys[e.code]})
 window.addEventListener('blur',()=>{keys={};pause()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
@@ -231,7 +265,7 @@ function hud(weather,input,dt){
  txt('grip',[t.id===3?'Nieve':t.id===5?'Asfalto':'Tierra seca','Agarre bajo','Visibilidad baja'][weather.type]+(s.damage?' · Daño '+Math.round(s.damage*100)+'%':''))
  $('fill').style.width=s.d/t.total*100+'%';txt('distance',km(s.d)+' / '+km(t.total));txt('lap','Vuelta '+Math.min(laps,1+Math.floor(s.d/t.L))+'/'+laps)
  duration-=dt
- txt('notice',duration>0?toast:count>0?'W / ↑  ACELERAR    ·    ESPACIO  DERRAPAR':Math.cos(s.yaw)<0?'SENTIDO CONTRARIO  ·  R PARA VOLVER':s.off?'FUERA DE PISTA':Math.abs(s.slip)>.23&&speed>9?'DERRAPE   '+Math.round(Math.abs(s.slip)*180/Math.PI)+'°':'')
+ txt('notice',duration>0?toast:count>0?(touchMode?'MANTÉN GAS PARA SALIR':'W / ↑  ACELERAR    ·    ESPACIO  DERRAPAR'):Math.cos(s.yaw)<0?'SENTIDO CONTRARIO  ·  R PARA VOLVER':s.off?'FUERA DE PISTA':Math.abs(s.slip)>.23&&speed>9?'DERRAPE   '+Math.round(Math.abs(s.slip)*180/Math.PI)+'°':'')
  let warning=''
  if(speed>10&&s.v>0&&Math.cos(s.yaw)>0){
   for(let ahead=15;ahead<Math.min(speed*3+15,t.total-s.d);ahead+=5){
@@ -256,6 +290,7 @@ function confetti(time){
 }
 function loop(now){
  requestAnimationFrame(loop)
+ const pad=device.poll()
  let dt=Math.min(.12,Math.max(0,(now-prev)*.001));prev=now
  if(mode==='replay'){
   playback+=dt
@@ -272,6 +307,7 @@ function loop(now){
  if(dialog||mode==='home'||!view)return
  if(mode==='config'){view.frame(s,{wet:0,dust:0},0,true,false,dt);return}
  let input={gas:+!!(keys.KeyW||keys.ArrowUp),brake:+!!(keys.KeyS||keys.ArrowDown),turn:Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),hand:!!keys.Space}
+ input.gas ||= pad.gas;input.brake ||= pad.brake;input.turn ||= pad.turn;input.hand ||= pad.hand
  count-=dt
  let remain=Math.min(dt,Math.max(-count,0))
  while(remain>0&&s.d<t.total){
@@ -283,7 +319,7 @@ function loop(now){
  const stage=Math.floor(s.d/t.total*4)
  if(stage>split&&stage<4){split=stage;message('PARCIAL '+stage+'   ·   '+format(s.time+s.penalty))}
  let weather=forecast(t,s.d)
- view.frame(s,weather,keys.KeyB?4:camera,false,input.brake||input.hand,dt,bots)
+ view.frame(s,weather,keys.KeyB||pad.back?4:camera,false,input.brake||input.hand,dt,bots)
  hud(weather,input,dt)
  if(s.d>t.total-160){
   replay.push({s:{...s},bots:bots.map(b=>({...b}))})

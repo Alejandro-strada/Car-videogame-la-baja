@@ -101,6 +101,19 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 #garage{display:block;margin:12px auto;color:#ffd67a}
 #card .shop{display:flex;width:100%;justify-content:space-between;padding:12px 7px;font:16px body;background:#ffffff0d;border-bottom:1px solid #fff2;text-align:left}
 .shop b{color:var(--hot)}#card .shop:disabled{opacity:.5}
+#touch{display:none;position:absolute;inset:0;pointer-events:none}
+.touch #touch{display:block}
+#touch div{display:flex;position:absolute;gap:6px;bottom:max(12px,env(safe-area-inset-bottom));align-items:end}
+#touch button{touch-action:none;pointer-events:auto;border-radius:16px;background:#10161bc4;border:1px solid #ffffff88;font:clamp(14px,3vmin,22px) race;width:clamp(48px,13vmin,92px);height:clamp(56px,16vmin,94px);-webkit-touch-callout:none}
+#touch button:active,#touch [data-control=gas]{background:#ffb331df;color:#161616}
+#touch .steering{left:3vw}#touch .pedals{right:3vw}#touch .tools{right:3vw;bottom:calc(24px + clamp(56px,16vmin,94px))}
+#touch .tools button{height:40px;font-size:14px}
+#touch [data-control=wheel]{display:none;width:112px;height:112px;border-radius:50%;font-size:63px}
+.wheel #touch [data-control=wheel]{display:block}.wheel #touch [data-control=left],.wheel #touch [data-control=right]{display:none}
+.touch #dial{width:98px;bottom:6px;right:calc(50% - 49px)}.touch #speed{font-size:30px}.touch #dial small{font-size:9px}
+.touch #map{bottom:135px;width:94px}.touch #notice{top:65%;font-size:15px}
+@media(max-width:760px){.touch #dial{bottom:109px}.touch #map{bottom:140px}#turn{top:26%;font-size:14px}#hud .left,#hud .right{max-width:45vw}}
+@media(max-height:480px){.touch #map{width:80px;bottom:100px}#hud h3{font-size:18px}#timer{font-size:24px}#hud small,#hud .caption{font-size:9px}#turn{top:24%}#config main{top:54%;max-height:75vh}}
 </style>
 <body>
 <canvas id="world"></canvas><div id="shade" hidden></div>
@@ -141,6 +154,10 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 <div class="right"><div class="caption" id="conditions"></div><small id="grip"></small><button class="mini" aria-label="Pausar" id="pause"><i data-icon="pause"></i></button></div>
 <canvas id="map" width="416" height="328"></canvas>
 <div id="dial"><canvas id="rpm" width="420" height="420"></canvas><div id="speed"></div><small>KM/H &nbsp;<b id="gear"></b></small></div>
+<div id="touch">
+<div class="steering"><button data-control="left" aria-label="Izquierda">◀</button><button data-control="right" aria-label="Derecha">▶</button><button data-control="wheel" aria-label="Volante"><span id="wheel" style="display:block">⊕</span></button></div>
+<div class="pedals"><button data-control="hand">DERRAPE</button><button data-control="brake">FRENO</button><button data-control="gas">GAS</button></div>
+<div class="tools"><button data-control="camera">VISTA</button><button data-control="back">ATRÁS</button><button data-control="reset">PISTA</button></div></div>
 <div id="turn"></div><div id="count"></div><div id="notice"></div></section>
 <div id="overlay" hidden><article id="card" role="dialog" aria-modal="true"></article></div>
 <button id="skip" hidden>Cámara lenta · Saltar ↵</button><canvas id="party" hidden></canvas><script>/*GAME*/</script></body></html>

@@ -23,3 +23,9 @@ assert(profile.credits>old&&level()>1)
 setup(3).engine=true
 assert(tune(3).acc>cars[3].acc)
 console.log('6 routes × 3 lap counts, full grids and progression OK')
+import {gamepad} from './inputs.mjs'
+const pad={axes:[-.565], buttons:Array.from({length:16},()=>({value:0}))}
+pad.buttons[7].value=.6;pad.buttons[0].value=1
+assert(Math.abs(gamepad(pad).turn+.5)<.001)
+assert.equal(gamepad(pad).gas,.6);assert(gamepad(pad).hand)
+assert.equal(gamepad().turn,0)

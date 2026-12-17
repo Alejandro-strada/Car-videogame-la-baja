@@ -62,8 +62,8 @@ export function step(s,t,c,input,h){
  s.lift-=9.81*h;s.air=Math.max(0,s.air+s.lift*h)
  if(!s.air)s.lift=0
  let drive=gas?c.acc*(1-(speed/c.max)**1.65):0
- drive*=(s.shift>0?.21:1)*(1-s.damage*.12)
- if(brake) drive-=s.v>0?15*(c.braking??1)*(.7+.3*grip):5
+ drive*=gas*(s.shift>0?.21:1)*(1-s.damage*.12)
+ if(brake) drive-=brake*(s.v>0?15*(c.braking??1)*(.7+.3*grip):5)
  if(gas&&s.v<0) drive+=7
  let drag=(.55+speed*.018+Number(off)*(.39*speed+2.8)+Number(hand)*6+Math.abs(s.slip)*speed*.21)
  s.v=clamp(s.v+drive*h,-9,c.max)
