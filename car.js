@@ -9,13 +9,13 @@ export function tex(w,h,draw){
  return t
 }
 export function vehicle(model){
- const mustang=model===3,id=mustang?0:model
+ const mustang=model===3,id=mustang?0:model%4
  const data=cars[model],usa=id===0,it=id===1,jp=id===2
  const group=new T.Group(),body=new T.Group(),wheels=[]
  group.add(body)
  const mat=(color,metalness=.12,roughness=.45)=>new T.MeshStandardMaterial({color,metalness,roughness})
  const R=rng(id+3),pi=Math.PI,{sin,cos}=Math,lights=[]
- const paint=new T.MeshPhysicalMaterial({color:mustang?0x667042:[0x788346,0xc31308,0xe78112][id],metalness:.54,roughness:.237,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
+ const paint=new T.MeshPhysicalMaterial({color:model>3?data.color:mustang?0x667042:[0x788346,0xc31308,0xe78112][id],metalness:.54,roughness:.237,clearcoat:1,clearcoatRoughness:.109,side:T.DoubleSide})
  const dark=mat(0x111315,.33,.32),steel=mat(0x908e88,.83,.27),chrome=mat(0xeeeeea,.937,.14),rubber=mat(0x171619,.02,.89),black=mat(0x060606,0,.81),ivory=mat(0xffedd4)
  const glass=new T.MeshPhysicalMaterial({color:0x102128,metalness:.36,roughness:.091,clearcoat:1,clearcoatRoughness:.07,transparent:true,opacity:.803,side:T.DoubleSide,depthWrite:false})
  const accent=it?ivory:dark;dark.side=black.side=ivory.side=T.DoubleSide
@@ -378,7 +378,37 @@ export function vehicle(model){
   }
   batch(tire)
  }
+ if(model===4){
+  for(const s of [-1,1]){
+   curve([[s*.74,.3,-l-.16],[s*.72,.58,-l-.21],[s*.58,.64,-l-.21],[0,.64,-l-.21]],.037,steel)
+   cyl(s*.24,.67,-l-.246,.133,.088,chrome)
+   cyl(s*.24,.67,-l-.295,.12,.016,head)
+   box(s*.47,h+.03,.16,.034,.055,.77,dark)
+  }
+  for(let j=-2;j<=2;j++)box(0,h+.06,.14+j*.17,1.13,.036,.048,steel)
+ }
+ if(model===5){
+  for(const s of [-1,1]){
+   for(let j=0;j<2;j++)cyl(s*(.16+j*.263),.545,-l-.163,.109,.047,head)
+   box(s*.63,.28,ax+.395,.36,.31,.035,tail)
+  }
+  box(0,1.01,l-.05,1.62,.09,.23,paint,.035)
+ }
  batch(body)
+ const wing=new T.Group();body.add(wing);wing.visible=false
+ box(0,1.145,l-.165,1.75,.052,.25,dark,.021,wing).rotation.x=-.16
+ for(const sign of [-1,1]){
+  box(sign*.53,1.035,l-.16,.043,.23,.109,steel,.01,wing)
+  box(sign*.864,1.145,l-.165,.032,.15,.27,dark,.015,wing)
+ }
+ const base=paint.color.clone(),rimBase=alloy.color.clone()
+ function customize(g={}){
+  paint.color.copy(base);alloy.color.copy(rimBase)
+  if(g.paint)paint.color.set([0,0xb92311,0x1c4ea5,0xffe9b6,0x171717,0x116454][g.paint])
+  if(g.rim)alloy.color.set([0,0xeab15e,0x292933,0xeeeeee][g.rim])
+  decal.visible=g.decal!==2;decal.color.set(g.decal===1?0xffb220:0xffffff)
+  wing.visible=!!g.wing
+ }
  const shadowMap=tex(256,256,g=>{
   const im=g.createImageData(256,256)
   for(let i=0;i<65536;i++){
@@ -389,5 +419,5 @@ export function vehicle(model){
  })
  const shadow=add(new T.PlaneGeometry(3.21,2*l+1.72),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}),0,.038,0,group)
  shadow.rotation.x=-pi/2
- return {group,body,wheels,tail,ax,lights,paint,glass}
+ return {group,body,wheels,tail,ax,lights,paint,glass,customize}
 }

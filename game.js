@@ -1,3 +1,6 @@
+import {catalog,finishes,setup,owned,profile,save,tune,reward,level} from './garage.mjs'
+let spec
+const roster=[3,0,1,2,4,5]
 import {grid,rank,advance,levels} from './race.mjs'
 let rivalsCount=3,versus=true,difficulty=0,bots=[]
 import {route,cars,tracks,step,initial,forecast,reset,TAU,clamp,wrap} from './sim.mjs'
@@ -22,6 +25,7 @@ for(const n of [1,3,5])on('l'+n,()=>{
  refresh()
 })
 on('tour',()=>{
+ if(!owned(ci))return workshop()
  raceMenu(true);tour={stage:0,points:{}}
  ti=0;t=route(0);refresh();start()
 })
@@ -53,7 +57,7 @@ function motor(){
 function engine(rpm,wet,gas){
  if(!audio||!enabled)return
  let now=audio.ctx.currentTime
- audio.oscs.forEach((o,i)=>o.frequency.setTargetAtTime((27+rpm*105)*[1,1.23,1.11,.91][ci]*[1,2.012,.497][i],now,.05))
+ audio.oscs.forEach((o,i)=>o.frequency.setTargetAtTime((27+rpm*105)*[1,1.23,1.11,.91,.84,1.32][ci]*[1,2.012,.497][i],now,.05))
  audio.low.frequency.setTargetAtTime(164+rpm*512+gas*246,now,.09)
  audio.noise.gain.setTargetAtTime(Math.abs(s.slip)*.51+wet*.23+Math.abs(s.v)*.002+Number(s.off)*.11,now,.05)
 }
@@ -75,18 +79,41 @@ function raceMenu(race,level=difficulty){
  on('solo',()=>raceMenu(false));on('versus',()=>raceMenu(true))
  levels.forEach((_,i)=>on('lev'+i,()=>raceMenu(true,i)))
  function refresh(){
- for(const [id,v] of Object.entries({stageLabel:'Circuito   /   0'+(ti+1)+' de 0'+tracks.length,stage:t.name,stageMeta:t.zone+'  ·  '+km(t.L),carLabel:'Coche   /   0'+((ci+1)%4+1)+' de 04',model:cars[ci].name+' ’'+cars[ci].year%100,modelMeta:cars[ci].country+'  ·  '+cars[ci].motor+'  ·  '+cars[ci].desc,best:format(best())}))txt(id,v)
+ for(const [id,v] of Object.entries({stageLabel:'Circuito   /   0'+(ti+1)+' de 0'+tracks.length,stage:t.name,stageMeta:t.zone+'  ·  '+km(t.L),carLabel:'Coche   /   0'+(roster.indexOf(ci)+1)+' de 06',model:cars[ci].name+' ’'+cars[ci].year%100,modelMeta:cars[ci].country+'  ·  '+cars[ci].motor+'  ·  '+cars[ci].desc,best:format(best())}))txt(id,v)
 
  try{
   if(!view)view=createView($('world'),$('rain'))
-  view.select(t,ci)
+  view.select(t,ci);view.customize(setup(ci))
+  $('garage').textContent='Garaje · Nivel '+level()+' · '+profile.credits+' CR'
+  $('start').innerHTML=(owned(ci)?'Iniciar carrera':'Desbloquear · '+cars[ci].cost+' CR')+icon('next')
  }catch(e){
   console.error(e);page('home');modal('error','Gráficos 3D','<p>No se pudo iniciar la vista 3D. Abre el archivo en Chrome o Safari con WebGL 2 y aceleración gráfica disponibles.</p>')
  }
 }
 function config(){tour=null;view?.newRace();bots=[];close();page('config');s=initial();refresh()}
+function workshop(){
+ const g=setup(ci),price=cars[ci].cost
+ const button=(k,label,value,disabled=false)=>'<button class="shop" id="shop'+k+'" '+(disabled?'disabled':'')+'>'+label+'<b>'+value+'</b></button>'
+ let html='<p class="tip">'+cars[ci].name+' · Nivel '+level()+' · '+profile.xp+' XP · '+profile.credits+' CR</p>'
+ if(!owned(ci))html+=button('buy','Desbloquear',price+' CR',profile.credits<price)
+ else{
+  for(const [k,[label,values]] of Object.entries(finishes))html+=button(k,label,values[g[k]||0]+' ›')
+  for(const [k,[label,cost]] of Object.entries(catalog))html+=button(k,label,g[k]?'Instalado':cost+' CR',g[k]||profile.credits<cost)
+ }
+ modal('garage','Garaje',html+'<button id="done" class="go">Ver coche →</button>')
+ on('done',()=>{close();refresh()})
+ function apply(){save();view.customize(g);workshop()}
+ if(!owned(ci))on('shopbuy',()=>{if(profile.credits>=price){profile.credits-=price;profile.owned.push(ci);apply()}})
+ else{
+  for(const [k,[,values]] of Object.entries(finishes))on('shop'+k,()=>{g[k]=((g[k]||0)+1)%values.length;apply()})
+  for(const [k,[,cost]] of Object.entries(catalog))on('shop'+k,()=>{if(!g[k]&&profile.credits>=cost){profile.credits-=cost;g[k]=true;apply()}})
+ }
+}
+on('garage',workshop)
 function start(){
- close();page('run');t.total=t.L*laps;replay=[];playback=0;s=initial();bots=versus?grid(ci,rivalsCount):[];if(versus)s.r=-1.55;view.newRace();count=3;camera=0;duration=0;split=0
+ if(!owned(ci))return workshop()
+ spec=tune(ci)
+ close();view.customize(setup(ci));page('run');t.total=t.L*laps;replay=[];playback=0;s=initial();bots=versus?grid(ci,rivalsCount):[];if(versus)s.r=-1.55;view.newRace();count=3;camera=0;duration=0;split=0
  txt('place',(tour?'ETAPA '+(tour.stage+1)+' · ':'')+t.name);txt('record','Récord  '+format(best()));txt('notice','');motor()
  prev=performance.now()
 }
@@ -123,6 +150,8 @@ function finish(){
  for(let j=0;j<60000&&bots.some(b=>!b.done);j++)advance(t,ghost,bots,difficulty,1/30)
  const results=[{name:'Tú',time,id:ci},...bots].sort((a,b)=>a.time-b.time)
  const position=results.findIndex(r=>r.name==='Tú')+1
+ const prize=reward(position,laps,versus?difficulty:0,s.drift)
+ const earnings='<p class="tip">+'+prize.xp+' XP · +'+prize.credits+' CR · Nivel '+level()+(prize.saved?'':' · Solo sesión')+'</p>'
  const previous={...tour?.points}
  if(tour)results.forEach((r,j)=>tour.points[r.name]=(tour.points[r.name]||0)+[25,18,15,12,10,8,6,4][j])
  const championship=!!tour&&tour.stage===tracks.length-1
@@ -135,17 +164,17 @@ function finish(){
  const first=position===1?null:bots.filter(b=>b.done).sort((a,b)=>a.time-b.time)[0]
  const winner=first?.id??ci
  podiumCars=results.slice(1,3).map((r,i)=>({...r,i:i+8,d:8.8,r:i?3:-3,v:0,yaw:0,done:true}))
- podiumTime=0;view.newRace();view.select(t,winner)
+ podiumTime=0;view.newRace();view.select(t,winner);view.customize(first?{}:setup(ci))
  $('hud').hidden=true;$('rain').hidden=true;$('overlay').classList.add('results')
  const podium='<div class="winner"><small>'+(first?'Ganó '+first.name:versus?'Tu coche ganó':'Tu coche')+'</small>'+cars[winner].name+' <strong>’'+cars[winner].year%100+'</strong></div>'
- modal('end',versus?(position===1?'¡Victoria!':'Puesto '+position+' de '+(bots.length+1)):'¡Meta!',podium+table+cup+'<div class="caption">'+t.name+' · '+cars[ci].name+'</div><h2>'+format(time)+'</h2><p class="tip">'+(faster?'Nuevo récord personal':'Mejor tiempo · '+format(best()))+'</p>'+(!saved?'<p>Récord disponible solo en esta sesión.</p>':'')+'<div class="line">Penalización <b>+'+s.penalty+' s</b></div><div class="line">Velocidad máxima <b>'+Math.round(s.peak*3.6)+' km/h</b></div><div class="line">En derrape <b>'+Math.floor(s.drift)+' m</b></div><button class="go" id="again">Repetir'+icon('next')+'</button><button class="link" id="choose">Cambiar coche o circuito</button>')
+ modal('end',versus?(position===1?'¡Victoria!':'Puesto '+position+' de '+(bots.length+1)):'¡Meta!',podium+earnings+table+cup+'<div class="caption">'+t.name+' · '+cars[ci].name+'</div><h2>'+format(time)+'</h2><p class="tip">'+(faster?'Nuevo récord personal':'Mejor tiempo · '+format(best()))+'</p>'+(!saved?'<p>Récord disponible solo en esta sesión.</p>':'')+'<div class="line">Penalización <b>+'+s.penalty+' s</b></div><div class="line">Velocidad máxima <b>'+Math.round(s.peak*3.6)+' km/h</b></div><div class="line">En derrape <b>'+Math.floor(s.drift)+' m</b></div><button class="go" id="again">Repetir'+icon('next')+'</button><button class="link" id="choose">Cambiar coche o circuito</button>')
  on('again',()=>{if(tour)tour.points=previous;start()})
  if($('nextStage'))on('nextStage',()=>{close();ti=++tour.stage;t=route(ti);refresh();start()})
  on('choose',config)
 }
 on('play',config);on('start',start);on('back',()=>page('home'));on('keys',controls);on('showKeys',controls);on('records',records);on('pause',pause);on('mute',toggleSound)
 on('full',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{modal('screen','Pantalla completa','<p>Usa Control + ⌘ + F para ampliar la ventana en tu Mac.</p>')}})
-function change(track,d){if(track){ti=(ti+tracks.length+d)%tracks.length;t=route(ti)}else ci=(ci+4+d)%4;refresh()}
+function change(track,d){if(track){ti=(ti+tracks.length+d)%tracks.length;t=route(ti)}else ci=roster[(roster.indexOf(ci)+6+d)%6];refresh()}
 for(let i of ['t','c'])for(let d of [-1,1])on(i+(d<0?'prev':'next'),()=>change(i==='t',d))
 function message(q,d=1.65){toast=q;duration=d}
 window.addEventListener('keydown',e=>{
@@ -247,7 +276,7 @@ function loop(now){
  let remain=Math.min(dt,Math.max(-count,0))
  while(remain>0&&s.d<t.total){
   let h=Math.min(1/120,remain)
-  step(s,t,cars[ci],input,h);view.hit({...s,d:s.d%t.L})
+  step(s,t,spec,input,h);view.hit({...s,d:s.d%t.L})
   if(versus)advance(t,s,bots,difficulty,h)
   remain-=h
  }

@@ -1,7 +1,7 @@
 import {cars,clamp,wrap,forecast} from './sim.mjs'
 export const levels=['Fácil','Media','Difícil','Experto']
 export function grid(player,count=3){
- const order=cars.map((_,id)=>id).filter(id=>id!==player)
+ const order=cars.slice(0,4).map((_,id)=>id).filter(id=>id!==player)
  return Array.from({length:count},(_,i)=>{
   const id=order[i]??(i-3)
   return {id,i,name:i<3?['Valeria','Mateo','Nico','Renata'][id]:['Lola','Axel','Iker','Sol'][id],

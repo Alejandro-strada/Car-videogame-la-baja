@@ -4,6 +4,9 @@ export const cars=[
  {name:'Stella RS',country:'Italia',year:1972,motor:'V4',color:0xd62619,acc:9.7,max:48,turn:1.2,grip:1.17,desc:'Agarre en curvas'},
  {name:'Kitsune Z',country:'Japón',year:1971,motor:'L6',color:0xef921c,acc:10.1,max:52,turn:1.08,grip:.86,desc:'Derrape ágil'},
  {name:'Mustang Boss 429',country:'EE. UU.',year:1969,motor:'V8',color:0x6e7141,acc:9.4,max:56,turn:1.04,grip:.98,desc:'Potencia y derrape'}]
+cars.push(
+ {name:'Cóndor RX',country:'México',year:1976,motor:'V8',color:0x158483,acc:10.6,max:57,turn:1.02,grip:1.04,desc:'Raid · 800 CR',cost:800},
+ {name:'Fulmine 1600',country:'Italia',year:1974,motor:'V4',color:0xf2e6cb,acc:11,max:52,turn:1.18,grip:1.13,desc:'Grupo 4 · 1200 CR',cost:1200})
 export const tracks=[
  {name:'Los Cardones',zone:'San Felipe',level:'Fácil',w:8.5,seed:124,sky:[0,2,0,1,0],points:[[0,0],[0,-220],[65,-364],[265,-495],[481,-450],[610,-275],[595,-120],[400,96],[391,271],[213,385],[40,294]]},
  {name:'Costa Brava',zone:'Ensenada',level:'Media',w:7.6,seed:586,sky:[1,0,2,0,1],points:[[0,0],[0,-190],[75,-310],[32,-461],[92,-595],[330,-664],[500,-572],[545,-340],[363,-275],[354,-80],[512,-18],[674,192],[527,358],[291,290],[114,390],[10,235]]},
@@ -55,12 +58,12 @@ export function step(s,t,c,input,h){
   if(gear!==s.gear)s.shift=.19
  }
  const jump=(s.d%t.L)%610
- if(jump>=148&&jump<148+speed*h&&speed>21&&!s.air)s.lift=speed*.083
+ if(jump>=148&&jump<148+speed*h&&speed>21&&!s.air)s.lift=speed*.083*(c.damping??1)
  s.lift-=9.81*h;s.air=Math.max(0,s.air+s.lift*h)
  if(!s.air)s.lift=0
  let drive=gas?c.acc*(1-(speed/c.max)**1.65):0
  drive*=(s.shift>0?.21:1)*(1-s.damage*.12)
- if(brake) drive-=s.v>0?15*(.7+.3*grip):5
+ if(brake) drive-=s.v>0?15*(c.braking??1)*(.7+.3*grip):5
  if(gas&&s.v<0) drive+=7
  let drag=(.55+speed*.018+Number(off)*(.39*speed+2.8)+Number(hand)*6+Math.abs(s.slip)*speed*.21)
  s.v=clamp(s.v+drive*h,-9,c.max)

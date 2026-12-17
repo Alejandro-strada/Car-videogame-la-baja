@@ -230,5 +230,5 @@ export function createView(canvas,rain){
    }
   }
  }
- return {select,frame,clear,newRace(){clear();rivals.clear(world)},hit(s){rivals.hit(world,s)}}
+ return {customize:g=>car.customize(g),select,frame,clear,newRace(){clear();rivals.clear(world)},hit(s){rivals.hit(world,s)}}
 }
