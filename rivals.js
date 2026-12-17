@@ -35,15 +35,16 @@ export function raceView(scene){
  }
  function draw(t,bots,s,dt,spray,wet){
   for(const b of bots){
-   const m=cache[b.id]??(cache[b.id]=vehicle(b.id))
+   const m=cache[b.i]??(cache[b.i]=vehicle(b.id))
    if(!m.group.parent)scene.add(m.group)
    const delta=b.d-s.d
-   m.group.visible=delta>-8&&delta<285
+   m.group.visible=delta>-140&&delta<285
    if(!m.group.visible)continue
    const p=t.at(b.d,b.r)
    m.group.position.set(p.x,p.y+.016,p.z)
    m.group.rotation.set(p.pitch,-p.a-b.yaw,0,'YXZ')
    if(!b.done&&delta<95)spray?.emit(b.i+1,m.group,b.v,wet,Math.abs(b.yaw),dt)
+   if(b.i>=3)m.paint.color.set([0x286098,0x278674,0xe3dbbc,0x522857][b.i-3])
    m.tail.emissiveIntensity=b.braking?5:1.2
    for(const o of m.lights)o.material.opacity=o.userData.front?.41:b.braking?.75:.23
    for(const w of m.wheels)w.tire.rotation.x-=b.v*dt/.39

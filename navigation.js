@@ -85,14 +85,14 @@ export function navigation(renderer){
 export function names(g,camera,t,s,bots){
  const w=g.canvas.width,h=g.canvas.height,tagWidth=clamp(w*.085,85,133),placed=[]
  for(const b of bots){
-  if(b.d<s.d-2||b.d>s.d+100||b.done)continue
+  if(b.d<s.d-100||b.d>s.d+100||b.done)continue
   const p=t.at(b.d,b.r),q=new T.Vector3(p.x,p.y+1.89,p.z).project(camera)
   if(Math.abs(q.x)>.97||Math.abs(q.z)>1)continue
   let x=clamp((q.x+1)*w*.5,tagWidth/2,w-tagWidth/2),y=(1-q.y)*h*.5
   for(let i=0;i<3;i++)if(placed.some(p=>Math.abs(x-p.x)<tagWidth+4&&Math.abs(y-p.y)<25))y-=27
   if(y<h*.18)continue
   placed.push({x,y})
-  g.save();g.translate(x,y);g.globalAlpha=clamp((105-b.d+s.d)/39)
+  g.save();g.translate(x,y);g.globalAlpha=clamp((105-Math.abs(b.d-s.d))/39)
   g.fillStyle='#101318d9';g.fillRect(-tagWidth/2,-23,tagWidth,23)
   g.fillStyle='#ffb01f';g.fillRect(-tagWidth/2,-23,22,23)
   g.beginPath();g.moveTo(-4,0);g.lineTo(4,0);g.lineTo(0,5);g.fill()

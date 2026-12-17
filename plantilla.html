@@ -89,6 +89,7 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 .results article{width:94vw;min-width:0;max-height:56vh;margin:auto auto 1vh}
 .results .winner{top:3vh;bottom:auto}.results .line{padding:4px 0}
 }
+#difficulty .switch+ .switch{margin-top:5px}#difficulty button{font-size:clamp(13px,1.1vw,20px)}
 </style>
 <body>
 <canvas id="world"></canvas><div id="shade" hidden></div>
@@ -109,7 +110,7 @@ kbd{font:14px body;background:#fff1;border:1px solid #dededc66;border-radius:4px
 </header>
 <section id="config" hidden>
 <main><div class="switch" id="modePick"><button id="versus" aria-pressed="true">Carrera normal</button><button id="solo" aria-pressed="false">Contrarreloj</button></div>
-<div id="difficulty"><div class="caption">Dificultad</div><div class="switch"><button id="lev0" aria-pressed="true">Fácil</button><button id="lev1" aria-pressed="false">Media</button><button id="lev2" aria-pressed="false">Difícil</button></div></div>
+<div id="difficulty"><div class="caption">Dificultad</div><div class="switch"><button id="lev0" aria-pressed="true">Fácil</button><button id="lev1" aria-pressed="false">Media</button><button id="lev2" aria-pressed="false">Difícil</button><button id="lev3" aria-pressed="false">Experto</button></div><div class="switch"><button id="few" aria-pressed="true">3 rivales</button><button id="many" aria-pressed="false">7 rivales</button></div></div>
 <div class="choose"><div class="caption" id="stageLabel"></div>
 <div class="between"><h3 id="stage"></h3><div class="row"><button class="mini" aria-label="Circuito anterior" id="tprev"><i data-icon="left"></i></button><button class="mini" aria-label="Circuito siguiente" id="tnext"><i data-icon="right"></i></button></div></div>
 <div id="stageMeta" class="meta"></div></div>

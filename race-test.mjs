@@ -7,7 +7,7 @@ for(let id=0;id<3;id++){
  const t=route(id)
  for(let car=0;car<4;car++){
   let last=1e9
-  for(let level=0;level<=2;level++){
+  for(let level=0;level<=3;level++){
    const bots=grid(car),s=initial()
    assert.equal(bots.length,3)
    for(let k=0;k<120*400&&!bots.every(b=>b.done);k++){
@@ -31,4 +31,4 @@ r.draw(null,[],s,.05);assert(scene.children[0].position.y>y)
 for(let i=0;i<180;i++)r.draw(null,[],s,1/60)
 assert.equal(scene.children.length,0);r.clear(world);assert(!post.broken)
 mesh.getMatrixAt(1,tmp);assert.equal(tmp.elements[0],1)
-console.log('36 races, impact, animation, cleanup and post restoration OK')
+console.log('48 races, impact, animation, cleanup and post restoration OK')

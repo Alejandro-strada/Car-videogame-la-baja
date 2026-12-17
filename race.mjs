@@ -1,9 +1,12 @@
 import {cars,clamp,wrap,forecast} from './sim.mjs'
-export const levels=['Fácil','Media','Difícil']
-export function grid(player){
- return cars.map((c,id)=>id).filter(id=>id!==player).map((id,i)=>({
-  id,i,name:['Valeria','Mateo','Nico','Renata'][id],d:0,r:[-4.65,1.55,4.65][i],v:0,yaw:0,time:0,done:false,braking:false
- }))
+export const levels=['Fácil','Media','Difícil','Experto']
+export function grid(player,count=3){
+ const order=cars.map((_,id)=>id).filter(id=>id!==player)
+ return Array.from({length:count},(_,i)=>{
+  const id=order[i]??(i-3)
+  return {id,i,name:i<3?['Valeria','Mateo','Nico','Renata'][id]:['Lola','Axel','Iker','Sol'][id],
+   d:i<3?0:-7,r:[-4.65,1.55,4.65,-4.65,-1.55,1.55,4.65][i],v:0,yaw:0,time:0,done:false,braking:false}
+ })
 }
 export const rank=(s,bots)=>1+bots.filter(b=>b.done?b.time<=s.time+s.penalty:b.d>s.d).length
 export function advance(t,s,bots,level,h){
@@ -13,10 +16,13 @@ export function advance(t,s,bots,level,h){
   const dir=t.at(b.d).a,curve=wrap(t.at(b.d+19).a-dir)/19
   const next=wrap(t.at(b.d+44).a-t.at(b.d+19).a)/25
   const bend=Math.max(Math.abs(curve),Math.abs(next)*.81)
-  const top=[29,39.6,47.1][level]*(1-i*.024+.024*Math.sin(b.d*.012+i*4))
-  let target=Math.min(top,Math.sqrt([9.8,17.9,24.4][level]/Math.max(.001,bend)))* (1-w.wet*.079-w.dust*.043)
-  let lane=[-4.15,1.48,4.12][i]+Math.sin(b.d*.016+i)*.32+clamp(curve*38,-1,1)*.75
+  const style=[1.02,.992,1.01,.95,.98,1.015,.97][i]
+  const mistake=Math.max(0,Math.sin(b.d*.007+i*2.4)-.91)*[3,2,1,.4][level]
+  const top=[30,37.8,43,48][level]*(style-mistake+.024*Math.sin(b.d*.012+i*4))
+  let target=Math.min(top,Math.sqrt([7.8,12.6,15.7,18.2][level]/Math.max(.001,bend)))* (1-w.wet*.079-w.dust*.043)
+  let lane=[-4.15,1.48,4.12,-4.25,-1.45,1.5,4.19][i]+Math.sin(b.d*.016+i)*.32+clamp(curve*38,-1,1)*.75
   let gap=s.d-b.d
+  if(gap< -8&&gap> -30&&i%2===0)lane+=clamp(s.r-lane,-1.7,1.7)
   if(Math.abs(gap)<17&&Math.abs(s.r-lane)<2.56){
    const sign=b.r<s.r?-1:1
    lane=clamp(s.r+sign*2.65,-t.w+1.18,t.w-1.18)
@@ -25,11 +31,23 @@ export function advance(t,s,bots,level,h){
   for(const o of bots)if(o!==b&&!o.done&&Math.abs(b.d-o.d)<10&&Math.abs(lane-o.r)<2.32){
     lane=o.r+(i<o.i?-2.42:2.42)
   }
+  if(!s.finished&&s.time>0&&Math.abs(gap)<4.5&&Math.abs(b.r-s.r)<1.91){
+   const dir=b.r>=s.r?1:-1
+   if(Math.abs(gap)>3.5){
+    if(gap>0)b.v=Math.min(b.v,s.v)
+    else if(s.v>b.v){s.v=b.v*.95;b.v*=1.02}
+   }
+   if(!s.hit&&s.time>3&&(Math.abs(s.v-b.v)>2||Math.abs(s.slip)>.08)){s.damage=clamp(s.damage+.085);s.hit=.4;s.rot-=dir*.16}
+   const push=(1.92-Math.abs(b.r-s.r))*.5
+   b.r+=dir*push;s.r-=dir*push
+  }
+  if(b.time<3)lane=b.r
   let dr=clamp((lane-b.r)*1.94,-3.7,3.7)*clamp(b.v/9)
   b.r=clamp(b.r+dr*h,-t.w+1.06,t.w-1.06)
   b.yaw=Math.atan2(dr,Math.max(5,b.v))
   b.braking=target<b.v-1
-  b.v+=clamp(target-b.v,-13*h,car.acc*[.69,.94,1.085][level]*(1-i*.056)*h)
+  b.v+=clamp(target-b.v,-13*h,car.acc*[.73,.96,1.07,1.16][level]*style*h)
+  for(const o of bots)if(o!==b&&!o.done&&o.d>b.d&&o.d-b.d<5&&Math.abs(o.r-b.r)<2)b.v=Math.min(b.v,o.v)
   b.time+=h
   b.d=Math.min(t.L,b.d+h*b.v/clamp(1-b.r*curve,.81,1.21))
   b.done=b.d>=t.L

@@ -85,11 +85,13 @@ export function createView(canvas,rain){
   clock+=dt
   const speed=Math.abs(s.v),p=t.at(show?(podium?12:74):s.d,show?0:s.r),a=p.a+(show?0:s.yaw),v=show?0:speed
   const side=new T.Vector3(Math.cos(a),0,Math.sin(a)),forward=new T.Vector3(Math.sin(a),0,-Math.cos(a))
-  car.group.position.set(p.x,p.y+.016,p.z)
+  car.group.position.set(p.x,p.y+.016+s.air,p.z)
   car.group.rotation.set(p.pitch*Math.cos(s.yaw),-a,-p.pitch*Math.sin(s.yaw),'YXZ')
   car.body.rotation.z=show?0:mix(car.body.rotation.z,s.rot*.027,1-Math.exp(-dt*7))
-  car.body.rotation.x=show?0:mix(car.body.rotation.x,brake&&v>2?-.013:0,1-Math.exp(-dt*6))
+  car.body.rotation.x=show?0:mix(car.body.rotation.x,(brake&&v>2?-.013:0)+clamp(s.lift,-3,3)*.017,1-Math.exp(-dt*6))
   car.body.position.y=0
+  car.body.scale.z=1-s.damage*.026
+  car.paint.roughness=.23+s.damage*.36
   car.tail.emissiveIntensity=brake?6.6:1.32+wet*.73
   car.paint.clearcoatRoughness=.086-.037*wet
   car.glass.opacity=.725+.07*wet
@@ -97,6 +99,8 @@ export function createView(canvas,rain){
    light.material.opacity=light.userData.front?.83:brake?.82:.32+wet*.15
   }
   for(let {hub,tire,front} of car.wheels){
+    const bump=show?0:Math.sin((s.d+hub.position.z)*2+hub.position.x)*.018*clamp(speed/18)
+    hub.position.y=(current===3?.404:.382)+bump-.035*clamp(s.air*5)
     if(front)hub.rotation.y=show?-.25:-s.steer*.36
     tire.rotation.x-=s.v*dt/.39
   }
@@ -127,6 +131,10 @@ export function createView(canvas,rain){
    camera.lookAt(focus)
    bank=mix(bank,-.019*s.rot,1-Math.exp(-dt*5))
    camera.rotateZ(bank)
+   if(view===3){
+    camera.position.copy(car.group.position).addScaledVector(forward,-2.5);camera.position.y+=1.49
+    camera.lookAt(focus.copy(car.group.position).addScaledVector(forward,-25))
+   }
   }
   camera.updateProjectionMatrix()
   sky.position.copy(camera.position)
@@ -166,6 +174,15 @@ export function createView(canvas,rain){
   renderer.render(scene,camera)
   g.clearRect(0,0,rain.width,rain.height)
   if(!show)names(g,camera,t,s,bots)
+  if(!show&&s.damage>.05){
+   g.strokeStyle='rgba(255,250,235,.49)';g.lineWidth=1
+   for(let j=0;j<Math.ceil(s.damage*11);j++){
+    const x=rain.width*(.87+.08*Math.sin(j*17)),y=rain.height*.09
+    g.beginPath();g.moveTo(x,y)
+    for(let k=1;k<7;k++)g.lineTo(x+k*13*Math.cos(j*3.7)+Math.sin(k*5)*4,y+k*17*Math.sin(j*3.7))
+    g.stroke()
+   }
+  }
   if(wet>.02&&!show){
    const w=rain.width,h=rain.height
    const count=Math.min(drops.length,Math.ceil(w*h*.00058))

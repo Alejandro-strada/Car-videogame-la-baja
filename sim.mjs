@@ -30,9 +30,9 @@ export function forecast(t,d){
  let v=[0,0,0]; v[t.sky[i]]=1-m;v[t.sky[Math.min(4,i+1)]]+=m
  return {wet:v[1],dust:v[2],type:v.indexOf(Math.max(...v))}
 }
-export const initial=()=>({d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
+export const initial=()=>({damage:0,gear:1,shift:0,air:0,lift:0,hit:0,d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
 export function reset(s){
- Object.assign(s,{r:0,v:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,penalty:s.penalty+3})
+ Object.assign(s,{r:0,v:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+3})
 }
 // Velocities are resolved along the local tangent and across the track.
 // The body rotates faster than the velocity vector when the rear tires slide.
@@ -42,16 +42,30 @@ export function step(s,t,c,input,h){
  s.off=off;s.time+=h
  s.steer=mix(s.steer,turn,1-Math.exp(-h*(turn?7:11)))
  const speed=Math.abs(s.v),sliding=hand&&speed>5,against=s.slip*s.steer<-.01
+ s.hit=Math.max(0,s.hit-h)
+ s.shift=Math.max(0,s.shift-h)
+ if(!s.shift){
+  const gear=s.gear
+  if(speed>[0,13,23,33,43,99][gear])s.gear++
+  if(speed<[0,0,10,19,29,39][gear])s.gear--
+  if(gear!==s.gear)s.shift=.19
+ }
+ const jump=(s.d%t.L)%610
+ if(jump>=148&&jump<148+speed*h&&speed>21&&!s.air)s.lift=speed*.083
+ s.lift-=9.81*h;s.air=Math.max(0,s.air+s.lift*h)
+ if(!s.air)s.lift=0
  let drive=gas?c.acc*(1-(speed/c.max)**1.65):0
+ drive*=(s.shift>0?.21:1)*(1-s.damage*.12)
  if(brake) drive-=s.v>0?15*(.7+.3*grip):5
  if(gas&&s.v<0) drive+=7
  let drag=(.55+speed*.018+Number(off)*(.39*speed+2.8)+Number(hand)*6+Math.abs(s.slip)*speed*.21)
  s.v=clamp(s.v+drive*h,-9,c.max)
  s.v=Math.sign(s.v)*Math.max(0,Math.abs(s.v)-drag*h)
- let maxYaw=(1.38-.013*speed)*c.turn*(.58+.42*grip)*clamp(speed/8)
+ // Lateral acceleration limits cornering at speed, independent of keyboard rate.
+ const maxYaw=Math.min((1.52-.012*speed)*c.turn,18.8*grip/Math.max(speed,1))*clamp(speed/8)*(s.air>.04?.35:1)
  // A tap breaks rear traction. It returns gradually, faster under countersteer.
  s.slide=sliding?Math.min(1,s.slide+h*9):Math.max(0,s.slide-h*(against?4.8:2.5)*grip)
- let steer=s.steer*maxYaw*Math.sign(s.v)*(1+s.slide*(.46+.8*(1-grip)+(c.motor==='L6'?.13:c.motor==='V4'?-.19:0)))
+ let steer=s.steer*maxYaw*Math.sign(s.v)*(1+s.slide*(.68+.8*(1-grip)+(c.motor==='L6'?.13:c.motor==='V4'?-.19:0)))
  s.rot=mix(s.rot,steer,1-Math.exp(-h*(against?12:8)))
  let inertia=mix(7.25,1.45,s.slide)*grip+(against?4.6:0)
  s.slip=clamp((s.slip+s.rot*h)*Math.exp(-inertia*h),-.91,.91)
@@ -66,7 +80,7 @@ export function step(s,t,c,input,h){
  if(!turn&&!hand&&Math.abs(s.yaw)<1.35)s.yaw*=Math.exp(-h*clamp(speed/12)*1.85)
  s.d=next
  if(Math.abs(s.r)>t.w+2.1){
-  s.r=Math.sign(s.r)*(t.w+2.09);s.yaw=-Math.sign(s.r*s.v)*.12;s.slip=s.rot=s.slide=0;s.v*=.52
+  s.r=Math.sign(s.r)*(t.w+2.09);s.yaw=-Math.sign(s.r*s.v)*.12;s.slip=s.rot=s.slide=0;s.v*=.46;s.damage=clamp(s.damage+.18);s.hit=.5
  }
  if(speed>9&&Math.abs(s.slip)>.23&&!off)s.drift+=speed*h
  s.peak=Math.max(s.peak,speed)

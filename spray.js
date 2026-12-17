@@ -32,7 +32,7 @@ export function tireSpray(scene){
  cloud.frustumCulled=false;cloud.count=0;scene.add(cloud)
  const pool=Array.from({length:capacity},()=>({pos:new T.Vector3(),vel:new T.Vector3(),life:0}))
  const pivot=new T.Object3D(),sand=new T.Color(0xe4b07d),mist=new T.Color(0xc6d3dd),color=new T.Color()
- const remainder=new Float32Array(4)
+ const remainder=new Float32Array(8)
  let index=0
  function emit(slot,group,speed,wet,slip,dt){
   if(speed<4)return
