@@ -23,7 +23,7 @@ export function advance(t,s,bots,level,h){
   let lane=[-4.15,1.48,4.12,-4.25,-1.45,1.5,4.19][i]+Math.sin(b.d*.016+i)*.32+clamp(curve*38,-1,1)*.75
   let gap=s.d-b.d
   if(gap< -8&&gap> -30&&i%2===0)lane+=clamp(s.r-lane,-1.7,1.7)
-  if(Math.abs(gap)<17&&Math.abs(s.r-lane)<2.56){
+  if(!s.finished&&Math.abs(gap)<17&&Math.abs(s.r-lane)<2.56){
    const sign=b.r<s.r?-1:1
    lane=clamp(s.r+sign*2.65,-t.w+1.18,t.w-1.18)
    if(gap>0&&gap<8&&Math.abs(b.r-s.r)<2.15)target=Math.min(target,Math.max(0,s.v-1))
@@ -49,8 +49,8 @@ export function advance(t,s,bots,level,h){
   b.v+=clamp(target-b.v,-13*h,car.acc*[.73,.96,1.07,1.16][level]*style*h)
   for(const o of bots)if(o!==b&&!o.done&&o.d>b.d&&o.d-b.d<5&&Math.abs(o.r-b.r)<2)b.v=Math.min(b.v,o.v)
   b.time+=h
-  b.d=Math.min(t.L,b.d+h*b.v/clamp(1-b.r*curve,.81,1.21))
-  b.done=b.d>=t.L
+  b.d=Math.min(t.total??t.L,b.d+h*b.v/clamp(1-b.r*curve,.81,1.21))
+  b.done=b.d>=(t.total??t.L)
  }
 }
 export function strikes(s,d,r){

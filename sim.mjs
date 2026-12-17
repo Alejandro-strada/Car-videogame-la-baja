@@ -30,7 +30,7 @@ export function route(id){
  return {...t,id,L,list,n,ds,at}
 }
 export function forecast(t,d){
- let x=clamp(d/t.L)*4,i=Math.floor(x),m=clamp((x-i-.42)/.57);m=m*m*(3-2*m)
+ let x=clamp((d>t.L?d%t.L:d)/t.L)*4,i=Math.floor(x),m=clamp((x-i-.42)/.57);m=m*m*(3-2*m)
  let v=[0,0,0]; v[t.sky[i]]=1-m;v[t.sky[Math.min(4,i+1)]]+=m
  return {wet:v[1],dust:v[2],type:v.indexOf(Math.max(...v))}
 }
@@ -78,7 +78,7 @@ export function step(s,t,c,input,h){
  let curve=wrap(t.at(s.d+2).a-t.at(s.d-2).a)/4
  let dd=h*s.v*Math.cos(travel)/clamp(1-s.r*curve,.7,1.35)
  s.r+=h*s.v*Math.sin(travel)
- let next=clamp(s.d+dd,0,t.L),delta=wrap(t.at(next).a-t.at(s.d).a)
+ let next=clamp(s.d+dd,0,t.total??t.L),delta=wrap(t.at(next).a-t.at(s.d).a)
  // Mild correction when the steering is released for digital keyboard controls.
  s.yaw=wrap(s.yaw+s.rot*h-delta)
  if(!turn&&!hand&&Math.abs(s.yaw)<1.35)s.yaw*=Math.exp(-h*clamp(speed/12)*1.85)

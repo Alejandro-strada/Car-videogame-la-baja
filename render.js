@@ -112,8 +112,8 @@ export function createView(canvas,rain){
    let spin=-.78+.24*Math.sin(clock*.47),dist=camera.aspect<1?Math.max(9,6.14/camera.aspect):7.88*Math.max(1,1.69/camera.aspect)
    if(podium){
     const ease=1-Math.exp(-finale*.82)
-    spin=-1.64+.94*ease+.24*Math.sin(finale*.47)
-    dist=(8.48-1.05*ease)*(camera.aspect<1?1.38:Math.max(1,1.74/camera.aspect))
+    spin=-1.32+1.18*ease+.24*Math.sin(finale*.47)
+    dist=(8.48+1.64*ease)*(camera.aspect<1?1.38:Math.max(1,1.74/camera.aspect))
    }
    camera.position.copy(focus).addScaledVector(side,Math.sin(spin)*dist).addScaledVector(forward,Math.cos(spin)*dist)
    camera.position.y+=(podium?.84+.3*Math.cos(finale*.52):1.095)+Math.cos(spin)*dist*p.pitch

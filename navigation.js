@@ -66,7 +66,7 @@ export function navigation(renderer){
   }
   const from=menu?0:s.d-44,to=menu?t.L+6:s.d+235
   stroke(from,to,'#151517',menu?11:16);stroke(from,to,'#fff9dc',menu?6:11)
-  if(!menu)stroke(s.d,Math.min(to,t.L),'#ff9e15',7)
+  if(!menu)stroke(s.d,Math.min(to,t.total??t.L),'#ff9e15',7)
   function dot(q,color,r){
    let [x,y,z]=project(q);if(Math.abs(z)>=1)return
    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=color;g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke()
