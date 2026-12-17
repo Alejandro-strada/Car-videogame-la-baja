@@ -3,7 +3,8 @@ import {raceView} from './rivals.js'
 import * as T from 'three'
 import {environment} from './world.js'
 import {skyDome} from './materials.js'
-import {vehicle,tex} from './car.js'
+import {tireSpray} from './spray.js'
+import {vehicle} from './car.js'
 import {TAU,mix,wrap,clamp} from './sim.mjs'
 export function createView(canvas,rain){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -21,12 +22,7 @@ export function createView(canvas,rain){
  scene.fog=new T.FogExp2(0xffdfbd,.00185)
  scene.environment=env;scene.environmentRotation.y=rot
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
- const dustTex=tex(128,128,g=>{
-   let b=g.createRadialGradient(64,64,3,64,64,63);b.addColorStop(0,'#fff');b.addColorStop(.35,'#ffffffac');b.addColorStop(1,'#ffffff00');g.fillStyle=b;g.fillRect(0,0,128,128)
- })
- let particles=Array.from({length:56},()=>{
-  let o=new T.Sprite(new T.SpriteMaterial({map:dustTex,transparent:true,depthWrite:false}));o.visible=false;o.life=0;scene.add(o);return o
- })
+ const spray=tireSpray(scene)
  // Keep a bounded ring of tire impressions, shared by all three cameras.
  const marks=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(480*18),3)
  positions.setUsage(T.DynamicDrawUsage);marks.setAttribute('position',positions)
@@ -53,7 +49,7 @@ export function createView(canvas,rain){
    }
    last={here,line}
  }
- let t,world,car,models=[],current=-1,follow,bank=0,clock=0,particle=0,emit=0
+ let t,world,car,models=[],current=-1,follow,bank=0,clock=0
  function select(track,id){
    if(!t||t.id!==track.id){
     if(world){
@@ -70,7 +66,7 @@ export function createView(canvas,rain){
    }
    clear()
  }
- function clear(){last=null;mark=0;positions.array.fill(0);positions.needsUpdate=true;particles.forEach(o=>{o.life=0;o.visible=false});follow=undefined;bank=0}
+ function clear(){last=null;mark=0;positions.array.fill(0);positions.needsUpdate=true;spray.clear();follow=undefined;bank=0}
  function resize(){
   let w=innerWidth,h=innerHeight
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2560000/(w*h))))
@@ -81,7 +77,7 @@ export function createView(canvas,rain){
  const g=rain.getContext('2d'),blue=new T.Color(0xc0cfda),gold=new T.Color(0xeab379),day=new T.Color(0xe6bd9b)
  function frame(s,{wet,dust},view,show,brake,dt,bots=[],finale=-1){
   const podium=finale>=0
-  rivals.draw(t,bots,s,dt)
+  rivals.draw(t,bots,s,dt,spray,wet)
   clock+=dt
   const speed=Math.abs(s.v),p=t.at(show?(podium?12:74):s.d,show?0:s.r),a=p.a+(show?0:s.yaw),v=show?0:speed
   const side=new T.Vector3(Math.cos(a),0,Math.sin(a)),forward=new T.Vector3(Math.sin(a),0,-Math.cos(a))
@@ -143,20 +139,9 @@ export function createView(canvas,rain){
   scene.fog.density=.00165+wet*.0045+dust*.013
   world.road.color.copy(world.dry).lerp(world.mud,wet);world.road.roughness=.93-.73*wet
   if(!show)tracks(s,p,a)
-  if(!show&&v>4){
-   emit+=dt*(9+v*.64+Math.abs(s.slip)*26)
-   while(emit>=1){
-    let o=particles[particle++%particles.length];emit--
-    let direction=particle%2?1:-1
-    o.position.copy(car.group.position).addScaledVector(side,direction*.907).addScaledVector(forward,-1.92)
-    o.position.y+=.33;o.life=1;o.visible=true;o.vel=side.clone().multiplyScalar(direction*(2.5+Math.random()*2.8)+s.slip*5.7)
-    o.material.color.set(wet>.54?0xb7ab9c:0xe4b78c)
-    o.strength=clamp(v/18)*(.54+Math.abs(s.slip)*.39+Number(s.off)*.34)*(1-.49*wet)
-   }
-  }
-  for(let o of particles)if(o.life>0){
-   o.life=Math.max(0,o.life-dt*1.27);o.visible=!!o.life;o.material.opacity=o.strength*o.life**1.5
-   o.position.addScaledVector(o.vel,dt);o.position.y+=dt*1.01;o.scale.setScalar(.56+5.4*(1-o.life))
+  if(!show){
+   spray.emit(0,car.group,s.v,wet,Math.abs(s.slip)+Number(s.off)*.4,dt)
+   spray.update(camera,dt)
   }
   const key=t.id+':'+podium
   if(show&&reflectionKey!==key){

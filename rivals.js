@@ -33,7 +33,7 @@ export function raceView(scene){
    }
   }
  }
- function draw(t,bots,s,dt){
+ function draw(t,bots,s,dt,spray,wet){
   for(const b of bots){
    const m=cache[b.id]??(cache[b.id]=vehicle(b.id))
    if(!m.group.parent)scene.add(m.group)
@@ -43,6 +43,7 @@ export function raceView(scene){
    const p=t.at(b.d,b.r)
    m.group.position.set(p.x,p.y+.016,p.z)
    m.group.rotation.set(p.pitch,-p.a-b.yaw,0,'YXZ')
+   if(!b.done&&delta<95)spray?.emit(b.i+1,m.group,b.v,wet,Math.abs(b.yaw),dt)
    m.tail.emissiveIntensity=b.braking?5:1.2
    for(const o of m.lights)o.material.opacity=o.userData.front?.41:b.braking?.75:.23
    for(const w of m.wheels)w.tire.rotation.x-=b.v*dt/.39
