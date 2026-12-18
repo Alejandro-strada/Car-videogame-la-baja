@@ -73,6 +73,7 @@ export function skyDome(){
  sky.renderOrder=-5;return {sky,uniforms,env,rot}
 }
 export function terrain(t){
+ const cardones=t.id===0
  const rivalLights={value:Array.from({length:7},()=>new T.Vector4())}
  let time={value:0},wet={value:0},lamps={value:new T.Vector4()},glow={value:0}
  const road=new T.MeshStandardMaterial({map:roadTex,side:T.DoubleSide,normalMap:normal,normalScale:new T.Vector2(.8,.8)})
@@ -97,10 +98,16 @@ export function terrain(t){
     vec3 mid=texture2D(sand,p*.115).rgb;
     vec3 rockD=texture2D(stone,p*.075).rgb;
     float grit=fract(sin(dot(floor(p*14.),vec2(12.9898,78.233)))*43758.5453);
+    ${cardones?`
+    vec3 macroTint = mix(macro, mid, 0.68);
+    vec3 bankColor = mix(macroTint, rockD, smoothstep(0.17, 0.43, macro.r) * 0.28);
+    diffuseColor.rgb *= bankColor * (1.14 + 0.16 * grit) * (1.0 - 0.20 * moisture);
+    `:`
     diffuseColor.rgb*=clamp(.64+1.65*macro.g,.62,1.38)*clamp(.78+.95*mid.r,.72,1.28);
     diffuseColor.rgb=mix(diffuseColor.rgb,rockD*1.45,smoothstep(.52,.82,macro.r)*.45);
     diffuseColor.rgb*=.92+.18*grit;
     diffuseColor.rgb*=1.-.26*moisture;
+    `}
    `)
    .replace('#include <roughnessmap_fragment>',t.id===3?`
     float sparkle=fract(sin(dot(floor(earthPoint.xz*24.),vec2(41.1,91.7)))*19374.2);
@@ -121,11 +128,24 @@ export function terrain(t){
     // Break up repeating tiles with soil sampled in world coordinates.
     vec2 ground=routePoint.xz;
     vec3 macro=texture2D(sand,ground*.037).rgb;
-    float shift=.012*sin(q.y*1.12)+.018*sin(q.y*.41)+.033*(macro.g-.12);
-    float r=q.x+shift;
     vec3 soil=texture2D(sand,q*vec2(3.7,3.9)).rgb;
     vec3 detail=texture2D(map,q*vec2(5.2,5.2)).rgb;
     vec3 large=texture2D(map,q*.79).rgb;
+    ${cardones?`
+    // Anchor the two wheel ruts to the landscape across the lap seam.
+    float leftOffset  = 0.018 * sin(ground.x * 0.1 + ground.y * 0.05);
+    float rightOffset = 0.018 * sin(ground.x * 0.12 + ground.y * 0.04);
+    float leftDistance = q.x - 0.445 + leftOffset;
+    float rightDistance = q.x - 0.555 + rightOffset;
+    float leftMask = 1.0 - smoothstep(0.005, 0.023, abs(leftDistance));
+    float rightMask = 1.0 - smoothstep(0.004, 0.024, abs(rightDistance));
+    float rut = max(leftMask, rightMask);
+    float rutSlope = 11.0 * (leftDistance * leftMask + rightDistance * rightMask);
+    float shoulder = smoothstep(0.29, 0.49, abs(q.x - 0.5) + (macro.g - 0.12) * 0.09);
+    float roughEdge=shoulder;
+    `:`
+    float shift=.012*sin(q.y*1.12)+.018*sin(q.y*.41)+.033*(macro.g-.12);
+    float r=q.x+shift;
     float lane=abs(fract((r-.012)*3.)-.5);
     float line=lane-.165;
     float rut=1.-smoothstep(.018,.105,abs(line));
@@ -133,27 +153,46 @@ export function terrain(t){
     float vergeWidth=abs(q.x-.5)+.027*sin(q.y*2.8)+.34*(macro.g-.11)+.21*(soil.g-.11);
     float roughEdge=smoothstep(.28,.49,vergeWidth);
     float tread=smoothstep(.25,.77,abs(sin(q.y*169.+abs(line)*32.)))*(1.-smoothstep(.002,.005,fwidth(q.y)));
+    `}
     // Pool in the wheel channels, with ragged edges where gravel breaks the surface.
     float pools=.5+.21*sin(q.y*12.2+sin(q.x*36.))+.16*sin(q.x*31.+q.y*19.)+.15*cos(q.y*8.7-q.x*14.3)+.09*cos(q.x*59.+q.y*43.);
     float puddle=moisture*smoothstep(.56,.99,pools+.17*rut+(large.g-.118)*1.55+.58*(detail.g-.11)-roughEdge*.21);
+    ${cardones?`
+    vec3 edgeSoil=texture2D(verge,ground*.115).rgb;
+    float dampPatch = moisture * smoothstep(0.08, 0.24, macro.g + rut * 0.10);
+    vec3 clay = mix(detail, soil, 0.29 + 0.47 * rut);
+    clay *= clamp(0.72 + large.g * 2.15, 0.72, 1.25);
+    clay *= clamp(0.76 + macro.g * 1.75, 0.76, 1.28);
+    clay = mix(clay * (1.0 - 0.19 * rut), edgeSoil, shoulder);
+    clay *= 1.0 - 0.17 * dampPatch - 0.30 * puddle;
+    `:`
     vec3 clay=mix(detail,soil,.22+.29*roughEdge)*clamp(.71+large.g*2.8,.7,1.34);
     clay*=clamp(.76+1.96*macro.g,.74,1.39);
     clay*=1.-rut*(.23+.067*grooves+.105*tread)-.37*puddle;
     clay*=1.+.105*smoothstep(.05,.12,abs(line))-.14*roughEdge;
     clay=mix(clay,texture2D(verge,q*vec2(1.9,2.1)).rgb,roughEdge*.83);
     ${t.id===3?'clay=mix(vec3(.78,.86,.95),vec3(.44,.57,.72),rut*(1.-roughEdge))*(.76+detail.g*1.15);':t.id===5?'clay=vec3(.23+detail.g*.36)+vec3(2.8,2.2,.8)*step(abs(q.x-.5),.006)*step(.45,fract(q.y*3.));':''}
+    `}
     float grit=smoothstep(.105,.21,detail.r+soil.r*.19);
-    clay*=1.+(grit-.48)*.25*(1.-puddle);
+    clay*=1.+(grit-.48)*${cardones?'.10':'.25'}*(1.-puddle);
     ${t.id===5?'clay+=vec3(.9)*smoothstep(.457,.461,abs(q.x-.5))*(1.-smoothstep(.468,.471,abs(q.x-.5)));':''}
     diffuseColor.rgb*=clay;
    `)
    .replace('#include <roughnessmap_fragment>',`
-    ${t.id===3?'float roughnessFactor=mix(.78,.18,rut*(1.-roughEdge));':'float roughnessFactor=mix(.95-.26*moisture,.12,puddle);'}
+    ${cardones?`
+    float dirtRoughness = mix(0.92, 0.58, dampPatch);
+    float roughnessFactor = mix(dirtRoughness, 0.13, puddle);
+    `:t.id===3?'float roughnessFactor=mix(.78,.18,rut*(1.-roughEdge));':'float roughnessFactor=mix(.95-.26*moisture,.12,puddle);'}
    `)
    .replace('#include <normal_fragment_maps>',`
     vec3 mapN=texture2D(normalMap,vNormalMapUv*vec2(5.2,5.2)).xyz*2.-1.;
+    ${cardones?`
+    mapN.xy*=normalScale*(1.-.96*puddle)*(.95-.30*rut+.18*roughEdge);
+    mapN.x+=rutSlope*(1.-puddle);
+    `:`
     mapN.xy*=normalScale*(1.-.96*puddle)*(.82+roughEdge*.56);
     mapN.x+=sign(lane-.165)*sign(fract((r-.012)*3.)-.5)*rut*(1.-rut)*.53*(1.-puddle);
+    `}
     // Expanding rings anchored to the track, with independent timing per cell.
     if(puddle>.04){
      vec2 cell=routePoint.xz*3.7;
