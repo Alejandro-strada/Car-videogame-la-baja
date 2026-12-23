@@ -1,3 +1,4 @@
+import {SECTORS} from './lap-clock.mjs'
 import {festival} from './festival.js'
 import {startRange,gridFace} from './course.mjs'
 import {pacific} from './coast.js'
@@ -309,7 +310,7 @@ export function environment(t,mobile=false){
   });return new T.MeshBasicMaterial({map,side:T.DoubleSide})
  }
  const arrows=[-1,1].map(s=>sign(s===1?'❯':'❮','#ffb315','#131718',128,128)),gate=sign('BAJA  SALVAJE','#161b1c','#ffb01e',1024,128,true)
- // Small groups of rally pennants mark the three time splits and the start.
+ // Pennants and sector signs mark the same checkpoints as the lap clock.
  const pennants=[0,1].map(i=>{
   const map=tex(192,768,(g,W,H)=>{
    g.fillStyle=i?'#20201d':'#f79a13';g.fillRect(0,0,W,H)
@@ -330,11 +331,19 @@ export function environment(t,mobile=false){
   points.setY(i,y-Math.max(0,y-1.28)**2*u)
  }
  cloth.computeVertexNormals()
- for(let m=0;m<4;m++)for(let side of [-1,1])for(let k=0;k<3;k++){
-  const d=t.L*m/4+(m?4:37)+k*10
+ for(let m=0;m<SECTORS;m++)for(let side of [-1,1])for(let k=0;k<3;k++){
+  const d=t.L*m/SECTORS+(m?4:37)+k*10
   const p=t.at(d,side*(t.w+1.55)),angle=p.a-side*.34
   const f=add(cloth,pennants[k%2],p.x,p.y+2.94,p.z,angle);f.castShadow=true
   put('block',0x242323,p.x-.49*Math.cos(angle),p.y+2.54,p.z-.49*Math.sin(angle),.061,5.08,.061,angle)
+ }
+ for(let m=1;m<SECTORS;m++){
+  const distance=t.L*m/SECTORS,material=sign('S'+m,'#181d24','#ffda9a',256,128)
+  for(const side of [-1,1]){
+   const p=t.at(distance,side*(t.w+1.8))
+   put('block',0x2a2623,p.x,p.y+.96,p.z,.09,1.92,.09,p.a)
+   add(new T.PlaneGeometry(1.76,.88),material,p.x,p.y+1.92,p.z,p.a)
+  }
  }
  for(let d=0;d<t.L;d+=18){
   let k=wrap(t.at(d+13).a-t.at(d-12).a)

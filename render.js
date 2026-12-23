@@ -176,13 +176,15 @@ export function createView(canvas,rain,mode=2,mobile=false){
     const ease=1-Math.exp(-finale*.82)
     const family=bots.length>0
     spin=family?-.31+.28*ease+.089*Math.sin(finale*.47):-1.15+.54*ease+.16*Math.sin(finale*.47)
-    dist=(family?12.9+.78*ease:8.56+1.19*ease)*(portrait?Math.max(1,1.01/camera.aspect):Math.max(1,1.7/camera.aspect))
+    // Never drive the podium camera through the roadside stands or arch
+    // to compensate for a narrow phone frame: widen the lens instead.
+    dist=(family?12.9+.78*ease:8.56+1.19*ease)*(portrait?1:Math.max(1,1.7/camera.aspect))
    }
    camera.position.copy(focus).addScaledVector(side,Math.sin(spin)*dist).addScaledVector(forward,Math.cos(spin)*dist)
    camera.position.y+=(car.truck?.435:0)+(podium?1.21+.28*Math.cos(finale*.52):1.095)+Math.cos(spin)*dist*p.pitch
-   focus.y+=car.truck?1.024:.73;camera.fov=portrait?48:34
+   focus.y+=car.truck?1.024:.73;camera.fov=portrait?(podium?Math.min(79,48+18*(1/camera.aspect-1)+(bots.length?4:0)):48):34
    camera.lookAt(focus)
-   if(podium)camera.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.187,portrait?innerHeight*.26:0,innerWidth,innerHeight)
+   if(podium)camera.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.187,portrait?innerHeight*(innerHeight<700?.30:.26):0,innerWidth,innerHeight)
    else frameCar(car,preview.rect)
    lens.uniforms.focus.value=dist
   }else{

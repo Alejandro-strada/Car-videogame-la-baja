@@ -1,4 +1,4 @@
-# Baja Salvaje 3.0
+# Baja Salvaje 3.1
 
 Abre [index.html](index.html) en Chrome o Safari con WebGL 2 y la aceleración gráfica activada. El archivo contiene el juego completo y se puede abrir sin conexión. Para comenzar, elige el coche y el circuito y pulsa **Carrera rápida** o **Enter**.
 
@@ -46,7 +46,15 @@ En el menú, ↑ y ↓ cambian el circuito. ← y → cambian el vehículo. T ab
 - **Impulso.** La carga completa dura unos 4,6 segundos de empuje. Recuperas energía al frenar en movimiento o al seguir de cerca a un rival en su rebufo.
 - **Impactos.** Un roce conserva buena parte de la velocidad. Un golpe fuerte puede hundir el frente, la parte trasera o un lateral. Los daños reducen el rendimiento. Los postes blancos con punta roja se rompen y se restablecen al reiniciar.
 - **Asistencia.** El regreso rápido recoloca el coche y conserva el daño. La asistencia también repara los paneles, enfría los frenos y monta llantas nuevas. Ambas opciones suman tiempo al cronómetro y los rivales avanzan durante la penalización. Conservas la carga de impulso restante.
+- **Tiempos parciales.** Cada vuelta tiene tres sectores señalados en la pista y en el mapa. Bajo el cronómetro aparece el último parcial y la diferencia frente al mejor tiempo de ese sector en la carrera. Al finalizar, la pestaña **Vueltas** desglosa los tiempos por sector y la mejor vuelta; las penalizaciones se incluyen en el sector donde ocurrieron.
+- **Copiloto visual.** Los avisos anticipan izquierda o derecha, la dificultad y la distancia de la curva. Si necesitas frenar, muestran una velocidad orientativa calculada con el trazado, las llantas, el clima y el estado del coche. No modifican la conducción.
 - **Indicadores.** El tablero muestra velocidad, marcha, impulso, desgaste de llantas, temperatura relativa de frenos y daño. Las diferencias con los rivales se muestran en metros. La vista de piloto tiene agujas para velocidad y revoluciones.
+
+![Tiempos por sector y mejor vuelta](capturas/Parciales.jpg)
+
+![Aviso orientativo de frenada en Sierra Roja](capturas/Copiloto.jpg)
+
+![Señal de sector y marcas en el minimapa](capturas/Sectores.jpg)
 
 ## Garaje y puesta a punto
 
@@ -100,14 +108,14 @@ La compilación regenera `index.html`. Edita las fuentes para conservar tus camb
 | `sim.mjs`, `powertrain.mjs`, `tuning.mjs`, `garage.mjs` | Movimiento, transmisión, impulso, desgaste y mejoras |
 | `course.mjs`, `contact.mjs`, `impacts.mjs`, `crash.js` | Barreras, impactos entre coches, daño y fragmentos |
 | `car.js`, `truck.js`, `bodywork.js`, `cockpit.js`, `exhaust.js` | Vehículos, deformación, cabina y escape |
-| `race.mjs`, `rivals.js`, `ghost.mjs`, `ghostView.js` | Rivales, posiciones, postes y fantasma personal |
+| `race.mjs`, `rivals.js`, `ghost.mjs`, `ghostView.js`, `lap-clock.mjs`, `pace-notes.mjs` | Rivales, posiciones, postes, fantasma, sectores y copiloto visual |
 | `world.js`, `festival.js`, `horizons.js`, `coast.js`, `nature.js` | Escenarios y referencias de cada pista |
 | `render.js`, `materials.js`, `showroom.js`, `navigation.js`, `reflections.js`, `spray.js`, `adaptive.mjs` | Iluminación, cámaras, mapas, materiales, partículas y calidad |
 | `build.mjs` | Empaquetado del juego, texturas, fuentes y licencias |
 
-La batería de pruebas simula 42 vueltas individuales y 96 carreras de rivales. También comprueba parrillas, varios números de vueltas, frenadas, saltos, choques, contravolante, mandos simulados, control táctil, calidad adaptativa, economía, cambios manuales, impulso, asistencia y fantasma. `node balance.mjs` compara estrategias de frenada.
+La batería de pruebas simula 42 vueltas individuales y 96 carreras de rivales. También comprueba parrillas, varios números de vueltas, frenadas, saltos, choques, contravolante, mandos simulados, control táctil, calidad adaptativa, economía, cambios manuales, impulso, asistencia, fantasma, orden de llegada, tiempos parciales y notas de curvas en las seis rutas. `node balance.mjs` compara estrategias de frenada.
 
-Consulta las [referencias de diseño y los créditos de los casos de Astra](REFERENCIAS.md). La portada de carga se generó con la herramienta integrada de imágenes de OpenAI. El texto está en `portada.txt`. El HTML compilado incluye los avisos de licencia de Three.js y de las tipografías.
+Consulta la [revisión de entrega de la versión 3.1](docs/QA-3.1.md) y las [referencias de diseño y los créditos de los casos de Astra](REFERENCIAS.md). La portada de carga se generó con la herramienta integrada de imágenes de OpenAI. El texto está en `portada.txt`. El HTML compilado incluye los avisos de licencia de Three.js y de las tipografías.
 
 ## Gráficos y créditos
 

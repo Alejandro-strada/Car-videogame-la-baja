@@ -1,5 +1,5 @@
 #overlay.results{display:flex;align-items:center;justify-content:flex-start;background:linear-gradient(90deg,#090d12f7,#0c1016d1 26%,transparent 57%),linear-gradient(0deg,#11080050,transparent 32%);backdrop-filter:none}
-.results article{background:transparent;border:0;box-shadow:none;margin-left:4.5vw;width:34vw;min-width:340px;padding:12px 16px;animation:arrive .6s ease-out}
+.results article{background:transparent;border:0;box-shadow:none;margin-left:4.5vw;width:34vw;min-width:340px;padding:12px 16px;animation:resultFade .45s ease-out}
 .results .between h2{font-size:clamp(34px,4.14vw,86px);color:var(--hot);white-space:nowrap}
 .results .between{margin-bottom:1.6vh}
 .results .line{padding:.9vh 0}
@@ -12,7 +12,7 @@
 .results .link{margin-top:2vh}
 @media(max-aspect-ratio:1/1){
 #overlay.results{align-items:flex-end;background:linear-gradient(0deg,#090c10 30%,#090c10db 48%,transparent 71%)}
-.results article{width:94vw;min-width:0;max-height:56vh;margin:auto auto 1vh}
+.results article{width:94vw;min-width:0;max-height:64dvh;margin:auto auto 1vh}
 .results .winner{top:3vh;bottom:auto}
 .results .line{padding:4px 0}
 }
@@ -247,3 +247,53 @@
  #hud.launch #notice{top:37%}
 }
 
+
+/* Sector timing stays readable below the official clock at every breakpoint. */
+#sectorBar{display:flex;gap:4px;height:3px;width:100%;max-width:128px;margin:8px auto 3px}
+#sectorBar i{flex:1;background:#d5dae04d;border-radius:2px}
+#sectorBar[data-sector="1"] i:nth-child(1),#sectorBar[data-sector="2"] i:nth-child(2),#sectorBar[data-sector="3"] i:nth-child(3){background:var(--hot)}
+#hud #sectorInfo{display:block;color:#ffe4ad;font-variant-numeric:tabular-nums;font-size:clamp(9px,.72vw,14px);letter-spacing:.06em}
+#splitTime{display:block;color:#fff3df;font:clamp(12px,1vw,18px)/1.2 race;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:2px}
+#splitTime:empty{display:none}#splitTime.ahead{color:#90f7cc}
+#turn.braking{border-color:#ffc67d;color:#ffdbb0;background:#2b1711ed}
+#turn{white-space:normal;max-width:82vw;width:max-content}
+.lapSummary{display:flex;justify-content:space-between;gap:8px;margin:9px 0;color:#ffe1ad;font-size:14px}
+.lapSummary b,.lapRow strong{font-variant-numeric:tabular-nums}
+.lapRow{padding:6px 0;border-bottom:1px solid #ffffff30;font-size:13px}
+.lapRow>div:first-child{display:flex;justify-content:space-between;gap:8px}
+.lapRow.lapBest strong{color:#90f7cc}
+.lapSectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:3px;color:#d8dce1;font-size:clamp(10px,.79vw,14px)}
+.lapSectors b{font-weight:normal;white-space:nowrap;color:#fff5e7}
+@media(max-height:590px),(max-width:840px){#sectorBar{height:2px;margin:4px auto 2px;max-width:88px}#splitTime{font-size:11px}#hud #sectorInfo{font-size:9px}}
+@media(orientation:portrait){#hud #turn{top:30%}}
+@media(orientation:portrait) and (max-height:680px){#hud #turn{top:32%}#hud #lights{top:40%}}
+
+@keyframes resultFade{from{opacity:0}to{opacity:1}}
+.speedLine small{margin-left:3px;white-space:nowrap}
+@media(orientation:portrait) and (max-height:680px){
+ .results article{max-height:68dvh;padding:10px 12px}
+ .results .between h2{font-size:26px}
+ .results .between{margin-bottom:3px}
+ .results .tip{margin:3px 0;font-size:11px}
+ .results .switch{margin:6px 0 4px}
+ .lapSummary{margin:4px 0;font-size:12px}
+ .lapRow{padding:4px 0}
+ .results .go,.results .link{margin-top:5px}
+}
+
+/* Keep restart/quit visible while standings or five-lap detail scrolls. */
+.results article{display:flex;flex-direction:column;overflow:hidden}
+.results article>*{flex-shrink:0}
+.results #classification{min-height:0;overflow:auto;overscroll-behavior:contain;flex:0 1 auto;scrollbar-width:thin;scrollbar-color:#e7b67966 transparent;padding-right:3px}
+.results #classification:focus-visible{outline:2px solid #ffdfa0;outline-offset:-2px}
+.results .winner{pointer-events:none}
+@media(orientation:landscape) and (max-height:480px){
+ .results article{padding:8px 13px}
+ .results .between{margin-bottom:4px}
+ .results .tip{margin:3px 0;font-size:12px}
+ .results .switch{margin:5px 0}
+ .results .go,.results .link{min-height:39px;padding:7px 4px;margin:4px 0 0}
+ .results .finishButtons{gap:3px}
+ .lapSummary{font-size:12px;margin:4px 0}
+ .lapRow{padding:4px 0}
+}

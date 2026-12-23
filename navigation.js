@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {clamp} from './sim.mjs'
+import {raceOrder} from './race.mjs'
+import {SECTORS} from './lap-clock.mjs'
 
 // The navigation camera shares terrain and instances with the driving scene.
 // No second WebGL context or full-resolution readback is needed.
@@ -85,7 +87,7 @@ export function navigation(renderer,mobile=false){
    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=color;g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke()
   }
   dot(t.at(0),'#ff9220',7)
-  for(let b of bots)if(Math.abs(b.d-s.d-Math.round((b.d-s.d)/t.L)*t.L)<220)dot(t.at(b.d,b.r),'#f63848',7)
+  for(let b of bots)if(!b.done&&Math.abs(b.d-s.d-Math.round((b.d-s.d)/t.L)*t.L)<220)dot(t.at(b.d,b.r),'#f63848',7)
   let [x,y]=project(p)
   g.save();g.translate(x,y);g.rotate(s.slip)
   g.beginPath();g.moveTo(0,-19);g.lineTo(14,14);g.lineTo(0,8);g.lineTo(-14,14);g.closePath()
@@ -98,6 +100,7 @@ export function names(g,camera,t,s,bots){
  if(s.time<.88||!bots.length)return
  const w=g.canvas.width,h=g.canvas.height,small=w<900||h<510
  const scale=small?.73:1,tagWidth=clamp(w*.071,84,123),placed=[]
+ const order=raceOrder(s,bots)
  const relative=b=>b.d-s.d-Math.round((b.d-s.d)/t.L)*t.L
  for(const b of [...bots].sort((a,b)=>Math.abs(relative(a))-Math.abs(relative(b)))){
   const gap=relative(b)
@@ -115,7 +118,7 @@ export function names(g,camera,t,s,bots){
   g.fillStyle='#ff7d35';g.fillRect(-tagWidth/2,-23,22,23)
   g.beginPath();g.moveTo(-4,0);g.lineTo(4,0);g.lineTo(0,5);g.fill()
   g.font='16px race,sans-serif';g.textAlign='center';g.fillStyle='#161616'
-  g.fillText(1+Number(s.d>b.d)+bots.filter(o=>o.d>b.d||o.d===b.d&&o.i<b.i).length,-tagWidth/2+11,-6)
+  g.fillText(order.indexOf(b)+1,-tagWidth/2+11,-6)
   g.fillStyle='white';g.fillText(b.name.toUpperCase(),11,-6,tagWidth-27);g.restore()
  }
 }
@@ -143,12 +146,17 @@ function circuit(t,w,h){
   for(let i=0;i<progress*points.length;i++)g.lineTo(...points[i])
   g.lineTo(...project(t.at(s.d)))
   g.strokeStyle='#ff783a';g.stroke()
+  for(let i=1;i<SECTORS;i++){
+   const [x,y]=project(t.at(t.L*i/SECTORS))
+   g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle='#ffd491';g.strokeStyle='#111820';g.lineWidth=2.5*size;g.fillRect(-5*size,-5*size,10*size,10*size);g.strokeRect(-5*size,-5*size,10*size,10*size);g.restore()
+  }
   const [sx,sy]=points[0]
   for(let i=0;i<3;i++)for(let j=0;j<2;j++){
    g.fillStyle=(i+j)%2?'#fdf2df':'#181d24'
    g.fillRect(sx+(i-1)*8*size,sy+(j-1)*8*size,8*size,8*size)
   }
   for(const b of bots){
+   if(b.done)continue
    const [x,y]=project(t.at(b.d,b.r))
    g.beginPath();g.arc(x,y,size*9,0,2*Math.PI);g.fillStyle='#55d9ed';g.fill()
    g.strokeStyle='#0c1a20';g.lineWidth=3*size;g.stroke()

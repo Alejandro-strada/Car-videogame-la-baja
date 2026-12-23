@@ -1,6 +1,8 @@
 import {resultsPanel} from './results.js'
 import {timeTrial} from './ghost.mjs'
 import {dashboard} from './telemetry.js'
+import {lapClock,SECTORS} from './lap-clock.mjs'
+import {paceNote} from './pace-notes.mjs'
 import {revStart,shiftGear,slipstream} from './powertrain.mjs'
 import {lobby,routes,icon} from './lobby.js'
 import {setup,owned,tune,reward,level} from './garage.mjs'
@@ -29,7 +31,7 @@ import {cars,tracks,step,initial,forecast,reset,TAU,clamp,wrap} from './sim.mjs'
 import {createView} from './render.js'
 const $=id=>document.getElementById(id),txt=(id,v)=>{const node=$(id),text=String(v);if(node.textContent!==text)node.textContent=text}
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
-let mode='home',dialog='',ti=0,ci=3,camera=0,view,s=initial(),t=routes[0],audio,enabled=true,keys={},count=0,toast='',duration=0,prev=0,split=0
+let mode='home',dialog='',ti=0,ci=3,camera=0,view,s=initial(),t=routes[0],audio,enabled=true,keys={},count=0,toast='',duration=0,prev=0,lapTimer,note=null,noteAt=0
 function format(v){
  if(v==null)return '--:--.---'
  let ms=Math.floor(v*1000)
@@ -161,7 +163,8 @@ function start(){
  if(!owned(ci))return menu.workshop()
  spec=tune(ci)
  $('hud').classList.toggle('manual',spec.manual)
- close();view.customize(setup(ci));page('run');t.total=t.L*laps;replay=[];playback=0;s=initial();s.id=ci;bots=versus?grid(ci,rivalsCount):[];if(versus)s.r=-1.55;view.newRace();count=3;camera=0;duration=0;split=0
+ close();view.customize(setup(ci));page('run');t.total=t.L*laps;replay=[];playback=0;s=initial();s.id=ci;bots=versus?grid(ci,rivalsCount):[];if(versus)s.r=-1.55;view.newRace();count=3;camera=0;duration=0;lapTimer=lapClock(t.L,laps);note=null;noteAt=0
+ txt('sectorInfo','SECTOR 1/'+SECTORS);txt('splitTime','');$('splitTime').classList.remove('ahead');$('sectorBar').dataset.sector=1
  ghost=null;trial=versus?null:timeTrial(scoreKey(),t.total,storage,ghostOn)
  txt('delta','')
  txt('place',(tour?'ETAPA '+(tour.stage+1)+' · ':'')+t.name);txt('record',!versus&&trial.best?'Personal  '+format(trial.best):best()!=null?'Récord  '+format(best()):versus?levels[difficulty]+' · '+(bots.length+1)+' pilotos':'Contrarreloj');txt('notice','');motor()
@@ -239,14 +242,14 @@ function finish(){
  if(tour)results.forEach((r,j)=>tour.points[r.name]=(tour.points[r.name]||0)+[25,18,15,12,10,8,6,4][j])
  const championship=!!tour&&tour.stage===tracks.length-1
  const standings=tour?Object.entries(tour.points).sort((a,b)=>b[1]-a[1]):[]
- celebrate=position===1&&versus
+ celebrate=position===1&&versus&&!reduceMotion.matches
  $('party').hidden=!celebrate
 
  const winner=results[0]
  podiumCars=results.slice(1,3).map((r,i)=>({...r,i:i+8,d:9.3,r:i?3.38:-3.38,v:0,yaw:i?.1:-.1,done:true}))
  podiumTime=0;view.newRace();view.select(t,winner.id);view.customize(winner.setup)
  $('hud').hidden=true;$('rain').hidden=true;$('overlay').classList.add('results')
- resultsPanel({s,ci,t,tour,results,standings,championship,position,prize,recorded,format,best:best(),saved,faster,modal,on})
+ resultsPanel({s,ci,t,tour,results,standings,championship,position,prize,recorded,format,best:best(),saved,faster,modal,on,lapResults:lapTimer.results,bestLap:lapTimer.bestLap})
  on('again',()=>{if(tour)tour.points=previous;start()})
  if($('nextStage'))on('nextStage',()=>{close();ti=++tour.stage;t=routes[ti];refresh();start()})
  on('choose',config)
@@ -278,7 +281,7 @@ window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return
  const k=e.code
  if(k==='Tab'&&dialog){
-  const focusable=[...$('card').querySelectorAll('button:enabled,input:enabled')]
+  const focusable=[...$('card').querySelectorAll('button:enabled,input:enabled,[tabindex="0"]')]
   const last=focusable.at(-1),first=focusable[0]
   if(e.shiftKey&&(document.activeElement===first||document.activeElement===$('card'))){last.focus();e.preventDefault()}
   else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault()}
@@ -324,6 +327,7 @@ function resetCar(service=false){
   message('COCHE EN BUEN ESTADO',1.1);return
  }
  reset(s,service)
+ lapTimer.update(s)
  if(versus){
   const ghost={...s,finished:true}
   for(let j=0;j<(service?960:360);j++)advance(t,ghost,bots,difficulty,1/120)
@@ -372,6 +376,14 @@ function hud(weather,input,dt){
   txt('delta',(ghost.delta>0?'+':'−')+Math.abs(ghost.delta).toFixed(2)+' s')
   $('delta').classList.toggle('ahead',ghost.delta<0)
  }
+ if(lapTimer){
+  txt('sectorInfo','SECTOR '+lapTimer.sector+'/'+SECTORS+(laps>1?' · V'+lapTimer.lap:''));$('sectorBar').dataset.sector=lapTimer.sector
+  const last=lapTimer.last
+  if(last){
+   const difference=last.delta===null?'':last.delta<-.005?' · −'+Math.abs(last.delta).toFixed(2)+' s':last.delta>.005?' · +'+last.delta.toFixed(2)+' s':' · IGUAL'
+   txt('splitTime','S'+last.sector+' '+format(last.duration)+difference);$('splitTime').classList.toggle('ahead',last.delta!==null&&last.delta<-.005)
+  }
+ }
  txt('timer',format(s.time+s.penalty));txt('speed',Math.round(speed*3.6));txt('gear',s.v<-.1?'R':gear)
  txt('conditions',(t.id===3?['Nieve compacta','Nevada','Ventisca']:t.id>=4?[t.id===5?'Noche':'Despejado','Lluvia','Neblina']:['☀  Despejado','☂  Lluvia','≋  Tormenta de arena'])[weather.type])
  txt('grip',[t.id===3?'Nieve':t.id===5?'Asfalto':'Tierra seca','Agarre bajo','Visibilidad baja'][weather.type])
@@ -389,17 +401,10 @@ function hud(weather,input,dt){
  else if((s.damage>.49||s.tyreWear>.71)&&s.time%9<3)hint=touchMode?'PAUSA  ·  ASISTENCIA EN PISTA':'F   ASISTENCIA EN PISTA   +8 S'
  else if(s.draft>.22)hint='REBUFO'
  txt('notice',duration>0?toast:hint)
- let warning=''
- if(speed>10&&s.v>0&&Math.cos(s.yaw)>0){
-  for(let ahead=15;ahead<Math.min(speed*3+15,t.total-s.d);ahead+=5){
-   let k=wrap(t.at(s.d+ahead+14).a-t.at(s.d+ahead-14).a)
-   if(Math.abs(k)>.31){
-    warning=(speed*speed*Math.abs(k)/28>14?'FRENA · ':'')+(k<0?'↰  IZQUIERDA':'↱  DERECHA')+'   ·   '+ahead+' M'
-    break
-   }
-  }
- }
- txt('turn',warning)
+ if(s.time>=noteAt){note=paceNote(t,s,spec);noteAt=s.time+.12}
+ if(count>0||s.v<8||Math.cos(s.yaw)<0||s.recover>0)note=null
+ $('turn').classList.toggle('braking',!!note?.brake)
+ txt('turn',note?(note.brake?'FRENA · ':'')+note.direction+' '+note.severity+' · '+note.distance+' M'+(note.brake?' · '+note.kmh+' KM/H':''):'')
  engine(rpm,weather.wet,input.gas)
 }
 on('skip',()=>{if(mode==='replay'){mode='run';$('skip').hidden=true;finish()}})
@@ -456,6 +461,7 @@ function loop(now){
   let h=Math.min(1/120,remain)
   step(s,t,spec,input,h);view.hit(s)
   if(versus)advance(t,s,bots,difficulty,h)
+  lapTimer.update(s)
   remain-=h
  }
  if(trial&&s.time>0)ghost=trial.update(s)
@@ -468,8 +474,6 @@ function loop(now){
   if(b.impact>.12&&Math.abs(b.d-s.d)<85)view.impact(b)
   b.impact=0
  }
- const stage=Math.floor(s.d/t.total*4)
- if(stage>split&&stage<4){split=stage;message('PARCIAL '+stage+'   ·   '+format(s.time+s.penalty))}
  let weather=forecast(t,s.d)
  view.frame(s,weather,keys.KeyB||pad.back?4:camera,false,input.brake||input.hand,dt,bots,-1,{ghost})
  hud(weather,input,dt)
@@ -478,6 +482,7 @@ function loop(now){
   if(replay.length>1000)replay.shift()
  }
  if(s.d>=t.total){
+  if(reduceMotion.matches){finish();return}
   mode='replay';playback=0;$('skip').hidden=false;$('hud').hidden=true;sound()
  }
 }

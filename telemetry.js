@@ -1,4 +1,4 @@
-import {rank} from './race.mjs'
+import {raceOrder} from './race.mjs'
 import {clamp} from './sim.mjs'
 import {icon} from './lobby.js'
 
@@ -11,7 +11,7 @@ export function dashboard(put){
   put(id,value);$(id).classList.toggle('hot',alert)
  }
  function position(s,bots){
-  const place=rank(s,bots)
+  const order=raceOrder(s,bots),place=order.indexOf(s)+1
   if(place!==lastPosition||s!==raceId){
    lastPosition=place
    $('ranking').classList.toggle('solo',!bots.length)
@@ -20,11 +20,11 @@ export function dashboard(put){
   if(s!==raceId){refresh=0;raceId=s;$('timing').replaceChildren()}
   if(refresh>s.time||!bots.length||s.time<1.2||innerHeight<591||document.body.classList.contains('touch'))return
   refresh=s.time+.195
-  const trio=[...bots,s].sort((a,b)=>b.d-a.d).slice(clamp(place-2,0,bots.length-2),clamp(place-2,0,bots.length-2)+3)
+  const trio=order.slice(clamp(place-2,0,bots.length-2),clamp(place-2,0,bots.length-2)+3)
   let html=''
   for(const b of trio){
    const mine=b===s
-   const n=mine?place:1+Number(s.d>b.d)+bots.filter(o=>o.d>b.d||o.d===b.d&&o.i<b.i).length
+   const n=order.indexOf(b)+1
    html+='<div class="'+(mine?'mine':'')+'"><b>'+n+'</b>'+(mine?'TÚ':b.name)+'<span>'+(mine?'':b.done?'META':(b.d>s.d?'+':'−')+Math.round(Math.abs(b.d-s.d))+' m')+'</span></div>'
   }
   if($('timing').innerHTML!==html)$('timing').innerHTML=html

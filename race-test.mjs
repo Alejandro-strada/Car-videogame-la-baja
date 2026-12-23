@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import * as T from 'three'
 import {route,initial,cars,step} from './sim.mjs'
-import {grid,advance,rank} from './race.mjs'
+import {grid,advance,rank,raceOrder} from './race.mjs'
 import {raceView} from './rivals.js'
 for(let id=0;id<6;id++){
  const t=route(id)
@@ -40,3 +40,11 @@ r.clear(world)
 later.air=1.8;r.hit(world,later)
 assert(!post.broken&&scene.children.length===0)
 console.log('96 races, impact, animation, cleanup and post restoration OK')
+
+const active={...initial(),d:120,time:10}
+const field=[{i:0,d:120,time:10,done:false},{i:1,d:120,time:10,done:false},{i:2,d:300,time:8,done:true},{i:3,d:300,time:7,done:true}]
+assert.deepEqual(raceOrder(active,field),[field[3],field[2],active,field[0],field[1]])
+assert.equal(rank(active,field),3)
+const finished={...active,finished:true,penalty:3,time:5}
+assert.deepEqual(raceOrder(finished,field),[field[3],finished,field[2],field[0],field[1]])
+console.log('Finished-rival timing and stable tie ordering OK')

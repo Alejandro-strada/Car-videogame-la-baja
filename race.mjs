@@ -12,7 +12,16 @@ export function grid(player,count=3){
    d:2+Math.floor(i/2)*9.2+(i%2)*6.9,r:i%2?-2.08:2.08,v:0,yaw:0,time:0,done:false,braking:false}
  })
 }
-export const rank=(s,bots)=>1+bots.filter(b=>b.done?b.time<=s.time+s.penalty:b.d>s.d).length
+// One ordering for the HUD, names and final race position. A finished driver
+// is ahead of every active driver; equal distances use grid order.
+export function raceOrder(s,bots){
+ const finished=b=>b===s?!!s.finished:!!b.done
+ const elapsed=b=>b===s?s.time+s.penalty:b.time
+ return [s,...bots].sort((a,b)=>Number(finished(b))-Number(finished(a))||
+  (finished(a)&&finished(b)?elapsed(a)-elapsed(b):b.d-a.d)||
+  (a.i??-1)-(b.i??-1))
+}
+export const rank=(s,bots)=>raceOrder(s,bots).indexOf(s)+1
 export function advance(t,s,bots,level,h){
  for(const b of bots){
   if(b.done)continue
