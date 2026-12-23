@@ -1,3 +1,8 @@
+import {ghostView} from './ghostView.js'
+import {crashFX,feedback} from './crash.js'
+import {showroom,lensPass} from './showroom.js'
+import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js'
+import {FXAAShader} from 'three/examples/jsm/shaders/FXAAShader.js'
 import {adaptive} from './adaptive.mjs'
 import {reflections} from './reflections.js'
 import {navigation,names} from './navigation.js'
@@ -16,9 +21,9 @@ export function createView(canvas,rain,mode=2,mobile=false){
  const tuner=adaptive()
  let quality,automatic
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,1800)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.06,2300)
  const reflect=reflections(renderer,scene,mobile)
- const rivals=raceView(scene,mobile),nav=navigation(renderer,mobile)
+ const rivals=raceView(scene,mobile),nav=navigation(renderer,mobile),ghostCar=ghostView(scene)
  const sun=new T.DirectionalLight(0xffdfad,2.4),ambient=new T.HemisphereLight(0xfff4ea,0xec9b66,1.64)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
@@ -30,11 +35,21 @@ export function createView(canvas,rain,mode=2,mobile=false){
  scene.fog=new T.FogExp2(0xffdfbd,.00185)
  scene.environment=env;scene.environmentRotation.y=rot
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
- const composerTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType})
+ const hdr=renderer.extensions.has('EXT_color_buffer_float')
+ const composerTarget=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType})
  const composer=new EffectComposer(renderer,composerTarget)
+ // Each render target needs independent depth storage.
+ for(const target of [composer.renderTarget1,composer.renderTarget2])target.depthTexture=new T.DepthTexture(1,1)
  const bloom=new UnrealBloomPass(new T.Vector2(1,1),.24,.42,1.05)
- composer.addPass(new RenderPass(scene,camera));composer.addPass(bloom);composer.addPass(new OutputPass())
- const spray=tireSpray(scene)
+ const lens=lensPass(),frameCar=showroom(camera),aa=new ShaderPass(FXAAShader)
+ composer.addPass(new RenderPass(scene,camera))
+ composer.addPass(lens)
+ composer.addPass(bloom)
+ composer.addPass(new OutputPass())
+ composer.addPass(aa)
+ const spray=tireSpray(scene),crashes=crashFX(scene,spray,mobile)
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+ let smokeAt=0
  // Keep a bounded ring of tire impressions, shared by all cameras.
  const marks=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(24000*18),3)
  positions.setUsage(T.DynamicDrawUsage);marks.setAttribute('position',positions)
@@ -62,7 +77,7 @@ export function createView(canvas,rain,mode=2,mobile=false){
    }
    last={here,line}
  }
- let t,world,car,models=[],current=-1,follow,bank=0,clock=0
+ let t,world,car,models=[],current=-1,follow,bank=0,clock=0,surge=0
  function select(track,id){
    if(!t||t.id!==track.id){
     if(world){
@@ -79,7 +94,7 @@ export function createView(canvas,rain,mode=2,mobile=false){
    }
    clear()
  }
- function clear(){tuner.reset();last=null;mark=used=0;marks.setDrawRange(0,0);positions.array.fill(0);positions.needsUpdate=true;spray.clear();follow=undefined;bank=0}
+ function clear(){tuner.reset();last=null;mark=used=0;marks.setDrawRange(0,0);positions.array.fill(0);positions.needsUpdate=true;spray.clear();crashes.clear();smokeAt=0;surge=0;follow=undefined;bank=0}
  function resize(){
   let w=innerWidth,h=innerHeight
   const ratio=automatic?tuner.current.ratio:[.85,1.1,1.65,2][quality]
@@ -87,6 +102,7 @@ export function createView(canvas,rain,mode=2,mobile=false){
   const dpr=Math.min(devicePixelRatio,ratio,Math.sqrt(budget/(w*h)))
   renderer.setDrawingBufferSize(w,h,dpr)
   composer.setPixelRatio(dpr);composer.setSize(w,h);bloom.resolution.set(w,h)
+  aa.uniforms.resolution.value.set(1/canvas.width,1/canvas.height)
   camera.aspect=w/h;camera.updateProjectionMatrix()
   if(rain.width!==w||rain.height!==h){rain.width=w;rain.height=h}
  }
@@ -109,15 +125,16 @@ export function createView(canvas,rain,mode=2,mobile=false){
  const beads=Array.from({length:90},()=>({x:random(),y:random(),r:1.5+random()*3.2,life:random()}))
  const mist=[0xffdfbd,0xb2dde8,0xa2bbb8,0xc1daef,0xc6cfef,0x404868].map(c=>new T.Color(c))
  const evening=new T.Color(0xffae63),sunsetFog=new T.Color(0xe18f59)
- function frame(s,{wet,dust},view,show,brake,dt,bots=[],finale=-1){
+ function frame(s,{wet,dust},view,show,brake,dt,bots=[],finale=-1,preview={}){
   const podium=finale>=0
   if(automatic&&!show&&tuner.sample(dt)){
    quality=tuner.current.detail
    resize()
   }
-  rivals.draw(t,bots,s,dt,spray,wet)
+  ghostCar(t,car,s,show?null:preview.ghost)
+  rivals.draw(t,bots,s,dt,spray,wet,view)
   clock+=dt
-  const speed=Math.abs(s.v),p=t.at(show?(podium?12:[34,67,78,48,58,62][t.id]):s.d,show?0:s.r),a=p.a+(show?0:s.yaw),v=show?0:speed
+  const speed=Math.abs(s.v),p=t.at(show?(podium?12:[61,265,112,105,80,78][t.id]):s.d,show?0:s.r),a=p.a+(show?0:s.yaw),v=show?0:speed
   const side=new T.Vector3(Math.cos(a),0,Math.sin(a)),forward=new T.Vector3(Math.sin(a),0,-Math.cos(a))
   car.group.position.set(p.x,p.y+.016+s.air,p.z)
   const incline=s.air>0?s.airPitch:p.pitch
@@ -130,7 +147,10 @@ export function createView(canvas,rain,mode=2,mobile=false){
   car.shadow.material.opacity=1-clamp(s.air*.68)
   car.grime.opacity=show?(podium?.87:.36):.12+.87*s.dirt
   car.grime.color.set(t.id===3?0xe0edff:wet>.4?0x8c6547:0xffffff)
-  car.body.scale.z=1-s.damage*.026
+  car.deform(s)
+  car.flame(s,clock,show)
+  car.pilot.visible=show||view!==3
+  car.cabin.group.visible=!car.pilot.visible
   car.paint.roughness=.23+s.damage*.36
   car.tail.emissiveIntensity=brake?6.6:1.32+wet*.73
   car.paint.clearcoatRoughness=.086-.037*wet
@@ -141,23 +161,30 @@ export function createView(canvas,rain,mode=2,mobile=false){
   for(let {hub,tire,front,blur} of car.wheels){
     const offset=-hub.position.z*Math.cos(s.yaw)+hub.position.x*Math.sin(s.yaw)
     const bump=show||s.air?0:clamp(t.at(s.d+offset).y-p.y-offset*Math.tan(p.pitch),-.044,.044)
-    hub.position.y=(current===3?.404:.382)+bump-.035*clamp(s.air*5)
+    hub.position.y=car.radius+bump-(car.truck?.094:.035)*clamp(s.air*5)
     if(front)hub.rotation.y=show?-.25:-s.steer*.36
-    tire.rotation.x-=s.v*dt/.39
+    tire.rotation.x-=(s.v+(!front||car.truck?s.spin*20:0))*dt/car.radius
     if(blur)blur.material.opacity=show?0:clamp((speed-16)/22)*.78
   }
   let focus=car.group.position.clone()
   if(show){
-   let spin=-.78+.24*Math.sin(clock*.47),dist=camera.aspect<1?Math.max(9,6.14/camera.aspect):7.88*Math.max(1,1.69/camera.aspect)
+   const portrait=camera.aspect<=1
+   let spin=(t.id===1?.803:-.776)+(preview.spin||0)+(preview.still?0:.125*Math.sin(clock*.325))
+   let dist=portrait?Math.max(5.35,6.6/camera.aspect):Math.max(6.18,13.28/camera.aspect)
+   if(!portrait&&innerHeight<540)dist*=1.16
    if(podium){
     const ease=1-Math.exp(-finale*.82)
-    spin=-1.32+1.18*ease+.24*Math.sin(finale*.47)
-    dist=(8.48+1.64*ease)*(camera.aspect<1?1.38:Math.max(1,1.74/camera.aspect))
+    const family=bots.length>0
+    spin=family?-.31+.28*ease+.089*Math.sin(finale*.47):-1.15+.54*ease+.16*Math.sin(finale*.47)
+    dist=(family?12.9+.78*ease:8.56+1.19*ease)*(portrait?Math.max(1,1.01/camera.aspect):Math.max(1,1.7/camera.aspect))
    }
    camera.position.copy(focus).addScaledVector(side,Math.sin(spin)*dist).addScaledVector(forward,Math.cos(spin)*dist)
-   camera.position.y+=(podium?.84+.3*Math.cos(finale*.52):1.095)+Math.cos(spin)*dist*p.pitch
-   focus.y+=.77;camera.fov=camera.aspect<1?48:34
-   camera.lookAt(focus);camera.setViewOffset(innerWidth,innerHeight,camera.aspect<1?0:-innerWidth*.187,camera.aspect<1?innerHeight*.255:0,innerWidth,innerHeight)
+   camera.position.y+=(car.truck?.435:0)+(podium?1.21+.28*Math.cos(finale*.52):1.095)+Math.cos(spin)*dist*p.pitch
+   focus.y+=car.truck?1.024:.73;camera.fov=portrait?48:34
+   camera.lookAt(focus)
+   if(podium)camera.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.187,portrait?innerHeight*.26:0,innerWidth,innerHeight)
+   else frameCar(car,preview.rect)
+   lens.uniforms.focus.value=dist
   }else{
    if(camera.view?.enabled)camera.clearViewOffset()
    const target=a-.76*s.slip
@@ -166,6 +193,7 @@ export function createView(canvas,rain,mode=2,mobile=false){
    let near=view===1,far=view===2,dist=near?-.93:far?9.3:6.75,ht=near?1.345:far?4.4:2.62
    // Keep road and shoulders visible above the phone controls.
    const portrait=clamp((1-camera.aspect)*2)
+   if(car.truck){ht+=near?.379:.476;if(!near)dist+=.856}
    if(!near){dist+=portrait*2.65;ht+=portrait*1.35}
    let dir=near?a-s.slip*.18:follow
    const grade=(t.at(s.d+8).y-t.at(s.d-6).y)/14
@@ -175,20 +203,25 @@ export function createView(canvas,rain,mode=2,mobile=false){
    focus.add(new T.Vector3(Math.sin(dir)*aim,(near?.32:far?-.33:.29)+aim*grade*Math.cos(dir-p.a),-Math.cos(dir)*aim))
    camera.fov=(near?68:far?59:54)+clamp(speed/50)*9
    camera.lookAt(focus)
-   if(portrait&&!near)camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.084*portrait,innerWidth,innerHeight)
+   surge=mix(surge,+s.boosting,1-Math.exp(-dt*6.5))
+   if(!reduce.matches)camera.fov+=4.5*surge
+   if(portrait&&!near)camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*(.14+.077*clamp((770-innerHeight)/200))*portrait,innerWidth,innerHeight)
    bank=mix(bank,-.019*s.rot,1-Math.exp(-dt*5))
    camera.rotateZ(bank)
    if(view===3){
-    camera.position.copy(car.group.position).addScaledVector(side,-.36).addScaledVector(forward,.26)
-    camera.position.y+=1.196
-    camera.lookAt(focus.copy(camera.position).addScaledVector(forward,18).add(new T.Vector3(0,p.pitch*18,0)))
+    car.cabin.update(s)
+    car.body.localToWorld(camera.position.copy(car.cabin.eye))
+    car.body.getWorldQuaternion(camera.quaternion)
+    camera.rotateX(-.035)
     camera.fov=84
    }
    if(view===4){
-    camera.position.copy(car.group.position).addScaledVector(forward,-2.5);camera.position.y+=1.49
+    camera.position.copy(car.group.position).addScaledVector(forward,-2.5);camera.position.y+=car.truck?2.01:1.49
     camera.lookAt(focus.copy(car.group.position).addScaledVector(forward,-25))
    }
   }
+  g.clearRect(0,0,rain.width,rain.height)
+  if(!show)feedback(g,s,camera,view,clock,reduce.matches)
   camera.updateProjectionMatrix()
   sky.position.copy(camera.position)
   const night=t.id===5?1:show?0:clamp((s.time-90)/36)*clamp((202-s.time)/34)
@@ -199,8 +232,13 @@ export function createView(canvas,rain,mode=2,mobile=false){
   const dusk=(podium?1:[.86,.07,.25,.02,.09,.05][t.id])*(1-wet)*(1-dust*.7)
   uniforms.dusk.value=dusk;uniforms.clock.value=clock
   uniforms.sun.value.set(.556-.39*dusk,.326-.18*dusk,-.831).normalize()
+  if(show&&!podium&&t.id===0){
+   uniforms.sun.value.copy(side).multiplyScalar(.545).addScaledVector(forward,-.84)
+   uniforms.sun.value.y=.179
+   uniforms.sun.value.normalize()
+  }
   world.time.value=clock
-  if(world.water)world.water.map.offset.set(clock*.032,clock*.094)
+  for(const item of world.moving)item.move(clock)
   sun.target.position.copy(car.group.position);sun.position.copy(sun.target.position).addScaledVector(uniforms.sun.value,70)
   sun.color.set(t.id===3?0xf2f8ff:0xffdfa9).lerp(evening,dusk)
   sun.intensity=(podium?5.2:4.11)-wet*3.35-dust*2.38;ambient.intensity=.62+wet*.41
@@ -212,6 +250,9 @@ export function createView(canvas,rain,mode=2,mobile=false){
    const q=t.at(b.d,b.r)
    lamp[i].set(q.x,q.z,-Math.sin(q.a+b.yaw),Math.cos(q.a+b.yaw))
   }
+  bloom.strength=t.id===3?.055:t.id===5?.32:.198
+  bloom.threshold=t.id===3?2.25:1.1
+  renderer.toneMappingExposure=t.id===3?.86:t.id===5?1.14:1.025
   world.wet.value=t.id===3?.04:wet
   world.lamps.value.set(p.x,p.z,-Math.sin(a),Math.cos(a));world.glow.value=brake?1.47:.52
   const range=[.53,.76,1,1.24][quality]
@@ -225,23 +266,38 @@ export function createView(canvas,rain,mode=2,mobile=false){
   scene.fog.density=(t.id===0?.00117:.00082)+wet*.0045+dust*.013
   world.horizonFog.value=scene.fog.density
   sun.intensity*=1-night*.865;ambient.intensity*=1-night*.53
-  scene.environmentIntensity*=1-night*.65
+  scene.environmentIntensity*=1-night*(show?.39:.65)
   scene.fog.color.lerp(nightColor,night)
-  beams.intensity=night*1750+wet*93
+  beams.intensity=show?night*58:(night*1430+wet*90)*(1-.49*s.dentFront)
   beams.position.copy(car.group.position).addScaledVector(forward,2.3);beams.position.y+=.83
   beams.target.position.copy(car.group.position).addScaledVector(forward,29);beams.target.position.y+=p.pitch*29-.8
   world.road.color.copy(world.dry).lerp(world.mud,t.id===3?0:wet);world.road.roughness=.93-.73*wet
   if(!show&&!s.air)tracks(s,p,a)
   else last=null
   if(!show){
-   if(!s.air)spray.emit(0,car.group,s.v,wet,Math.abs(s.slip)+Number(s.off)*.4,dt)
+   if(s.damage>.57&&clock>=smokeAt){
+    smokeAt=clock+.088
+    const hood=car.group.position.clone().addScaledVector(forward,1.46).addScaledVector(side,.46)
+    hood.y+=1.02
+    spray.puff(hood,1,false,true)
+   }
+   crashes.draw(dt)
+   if(!s.air)spray.emit(0,car.group,s.v,wet,Math.abs(s.slip)+Number(s.off)*.4+s.spin*.5,dt)
    spray.update(camera,dt)
   }
   reflect(car,t.id,show,podium,quality,clock,!show&&view===3)
   if(!podium)nav.draw(t,s,bots,show,clock)
-  if(!mobile&&(quality>=2||show))composer.render()
-  else renderer.render(scene,camera)
-  g.clearRect(0,0,rain.width,rain.height)
+  if((!mobile&&quality>=2)||show&&(!mobile||quality>=1)){
+   lens.enabled=show
+   bloom.enabled=hdr&&!mobile
+   if(show){
+    const size=Math.min(innerWidth,innerHeight)*.009
+    lens.uniforms.lens.value.set(camera.near,camera.far,size/innerWidth,size/innerHeight)
+    lens.uniforms.golden.value=t.id===0||t.id===2?1:0
+    lens.uniforms.depthMap.value=composer.readBuffer.depthTexture
+   }
+   composer.render()
+  }else renderer.render(scene,camera)
   if(!show)names(g,camera,t,s,bots)
   if(!show&&view===3&&s.damage>.05){
    g.strokeStyle='rgba(255,250,235,.49)';g.lineWidth=1
@@ -288,14 +344,16 @@ export function createView(canvas,rain,mode=2,mobile=false){
     }
    }
    if(view===3){
-    const angle=-1.38+1.16*Math.cos(clock*5),arm=.48*h
+    const base=h*(w<h?.526:.61)
+    g.save();g.beginPath();g.rect(0,0,w,base);g.clip()
+    const angle=-1.38+1.16*Math.cos(clock*5),arm=Math.min(.395*h,.46*w)
     if(t.id!==3){
      for(const b of beads){
       b.life-=dt*(.14+wet*.2);b.y-=(v*.0032+.008)*dt;b.x+=(b.x-.5)*v*.002*dt
       if(b.life<=0||b.y<0||b.x<0||b.x>1){b.x=random();b.y=.12+.84*random();b.life=.5+.5*random()}
       const bx=b.x*w,by=b.y*h
       for(const wx of [.29*w,.7*w]){
-       const dx=bx-wx,dy=by-h,dist=Math.hypot(dx,dy)
+       const dx=bx-wx,dy=by-base,dist=Math.hypot(dx,dy)
        if(dist<arm&&Math.abs(Math.atan2(dy,dx)-angle)<.14){b.life=0;break}
       }
       if(b.life<=0)continue
@@ -307,10 +365,14 @@ export function createView(canvas,rain,mode=2,mobile=false){
     }
     g.strokeStyle='#191919';g.lineWidth=5
     for(const x of [.29*w,.7*w]){
-     g.beginPath();g.moveTo(x,h);g.lineTo(x+arm*Math.cos(angle),h+arm*Math.sin(angle));g.stroke()
+     g.beginPath();g.moveTo(x,base);g.lineTo(x+arm*Math.cos(angle)*.36,base+arm*Math.sin(angle)*.36);g.stroke()
+     g.lineWidth=3
+     g.beginPath();g.moveTo(x+arm*Math.cos(angle)*.33,base+arm*Math.sin(angle)*.33)
+     g.lineTo(x+arm*Math.cos(angle),base+arm*Math.sin(angle));g.stroke()
     }
+    g.restore()
    }
   }
  }
- return {setQuality,customize:g=>car.customize(g),select,frame,clear,newRace(){clear();rivals.clear(world)},hit(s){rivals.hit(world,s)}}
+ return {toggleMap:nav.toggle,metrics:()=>({...renderer.info.memory,programs:renderer.info.programs.length}),setQuality,customize:g=>car.customize(g),select,frame,clear,newRace(){clear();rivals.clear(world)},hit(s){rivals.hit(world,s)},impact(s){crashes.emit(t,s,car.paint.color)}}
 }

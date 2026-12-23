@@ -29,7 +29,7 @@ export function skyDome(){
  const uniforms={haze:{value:new T.Color()},night:{value:0},clock:{value:0},dusk:{value:0},wet:{value:0},dust:{value:0},panorama:{value:env},angle:{value:rot},sun:{value:new T.Vector3(.556,.326,-.831).normalize()}}
  const sky=new T.Mesh(new T.SphereGeometry(1530,48,28),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms,
-  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}`,
   fragmentShader:`varying vec3 dir;uniform float wet,dust,angle,clock,dusk,night;uniform vec3 sun,haze;uniform sampler2D panorama;
   float hash(vec2 p){vec3 f=fract(p.xyx*vec3(.1031,.1030,.0973));f+=dot(f,f.yzx+33.33);return fract((f.x+f.y)*f.z);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
@@ -77,9 +77,9 @@ export function terrain(t){
  const rivalLights={value:Array.from({length:7},()=>new T.Vector4())}
  let time={value:0},wet={value:0},lamps={value:new T.Vector4()},glow={value:0}
  const road=new T.MeshStandardMaterial({map:roadTex,side:T.DoubleSide,normalMap:normal,normalScale:new T.Vector2(.8,.8)})
- const earth=new T.MeshStandardMaterial({map:t.id===2||t.id===4?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.65,.65),color:[0xffd1a4,0xffe8c8,0xffcf90,0xffffff,0x7ea277,0x736769][t.id],side:T.DoubleSide})
+ const earth=new T.MeshStandardMaterial({map:t.id===2||t.id===4?plants:mud,normalMap:rockN,normalScale:new T.Vector2(.65,.65),color:[0xffd1a4,0xf0e8cc,0xffe6ba,0xffffff,0xb8d8a2,0x9296a3][t.id],side:T.DoubleSide})
  earth.color.multiplyScalar(1.77)
- if(t.id===3){earth.map=null;earth.color.set(0xdceaff)}
+ if(t.id===3){earth.map=null;earth.color.set(0xb8cce2)}
  earth.customProgramCacheKey=()=>"earth-"+t.id
  earth.onBeforeCompile=sh=>{
   sh.uniforms.moisture=wet;sh.uniforms.sand={value:mud};sh.uniforms.stone={value:rockTex}
@@ -103,10 +103,22 @@ export function terrain(t){
     vec3 bankColor = mix(macroTint, rockD, smoothstep(0.17, 0.43, macro.r) * 0.28);
     diffuseColor.rgb *= bankColor * (1.14 + 0.16 * grit) * (1.0 - 0.20 * moisture);
     `:`
-    diffuseColor.rgb*=clamp(.64+1.65*macro.g,.62,1.38)*clamp(.78+.95*mid.r,.72,1.28);
-    diffuseColor.rgb=mix(diffuseColor.rgb,rockD*1.45,smoothstep(.52,.82,macro.r)*.45);
-    diffuseColor.rgb*=.92+.18*grit;
-    diffuseColor.rgb*=1.-.26*moisture;
+    vec3 fine=texture2D(map,p*.125).rgb;
+    vec3 terrainColor=mix(fine,mid,.28);
+    float mask=smoothstep(.035,.174,macro.g+.48*rockD.g);
+    ${t.id===1?`
+     terrainColor=mix(mid*vec3(1.38,1.62,1.92),rockD*vec3(.85,1.,1.15),.59*mask);
+    `:t.id===2?`
+     terrainColor=mix(fine*vec3(1.07,1.25,.67),rockD*vec3(1.97,.86,.48),mask*.9);
+    `:t.id===4?`
+     terrainColor=mix(fine*vec3(1.,1.68,.85),mid*vec3(.49,1.,.44),mask);
+     vec2 leaf=fract(p*7.)-.5;
+     float petals=step(.94,grit)*(1.-smoothstep(.09,.29,length(leaf)));
+     terrainColor=mix(terrainColor,vec3(1.,.52,.71),petals);
+    `:`
+     terrainColor=mix(vec3(.083,.088,.112),rockD,.33);
+    `}
+    diffuseColor.rgb*=terrainColor*(.83+.29*grit)*(1.-moisture*.33);
     `}
    `)
    .replace('#include <roughnessmap_fragment>',t.id===3?`
@@ -116,7 +128,7 @@ export function terrain(t){
     float roughnessFactor=.94-.32*moisture;
    `)
  }
- const dry=new T.Color([0xffdea4,0xffefca,0xffc99d,0xffffff,0xffecd3,0x66616b][t.id]).multiplyScalar(1.94),damp=new T.Color(0xc4a79a)
+ const dry=new T.Color([0xffdea4,0xffedce,0xffbc89,0xe0efff,0xffecd3,0x66616b][t.id]).multiplyScalar(t.id===3?.68:1.84),damp=new T.Color(0xc4a79a)
  road.customProgramCacheKey=()=>"route-"+t.id
  road.onBeforeCompile=sh=>{
   sh.uniforms.rivalLights=rivalLights;sh.uniforms.time=time;sh.uniforms.lampFrame=lamps;sh.uniforms.glow=glow
@@ -171,9 +183,17 @@ export function terrain(t){
     clay*=1.-rut*(.23+.067*grooves+.105*tread)-.37*puddle;
     clay*=1.+.105*smoothstep(.05,.12,abs(line))-.14*roughEdge;
     clay=mix(clay,texture2D(verge,q*vec2(1.9,2.1)).rgb,roughEdge*.83);
-    ${t.id===3?'clay=mix(vec3(.78,.86,.95),vec3(.44,.57,.72),rut*(1.-roughEdge))*(.76+detail.g*1.15);':t.id===5?'clay=vec3(.23+detail.g*.36)+vec3(2.8,2.2,.8)*step(abs(q.x-.5),.006)*step(.45,fract(q.y*3.));':''}
+    ${t.id===3?'clay=mix(vec3(.78,.86,.95),vec3(.44,.57,.72),rut*(1.-roughEdge))*(.76+detail.g*1.15);':t.id===5?'clay=vec3(.145+detail.g*.76)*(.94+.07*sin(ground.y*.21))+vec3(3.,2.74,1.32)*step(abs(q.x-.5),.006)*step(.45,fract(q.y*3.));':''}
     `}
     float grit=smoothstep(.105,.21,detail.r+soil.r*.19);
+    ${t.id!==5&&t.id!==3?`
+    float bend=.04*sin(q.y*.7)+.013*sin(q.y*2.15);
+    float pair=abs(abs(q.x-.5+bend)-.23)-.055;
+    float pressing=1.-smoothstep(.006,.026,abs(pair));
+    float treadMark=1.-smoothstep(.07,.15,abs(fract(q.y*106.+pair*28.)-.5));
+    clay*=1.-pressing*(.082+.065*treadMark*(1.-smoothstep(.001,.004,fwidth(q.y))))*(1.-roughEdge);
+    clay*=clamp(.84+.83*texture2D(sand,ground*.054).r,.79,1.28);
+    `:''}
     clay*=1.+(grit-.48)*${cardones?'.10':'.25'}*(1.-puddle);
     ${t.id===5?'clay+=vec3(.9)*smoothstep(.457,.461,abs(q.x-.5))*(1.-smoothstep(.468,.471,abs(q.x-.5)));':''}
     diffuseColor.rgb*=clay;
@@ -182,7 +202,7 @@ export function terrain(t){
     ${cardones?`
     float dirtRoughness = mix(0.92, 0.58, dampPatch);
     float roughnessFactor = mix(dirtRoughness, 0.13, puddle);
-    `:t.id===3?'float roughnessFactor=mix(.78,.18,rut*(1.-roughEdge));':'float roughnessFactor=mix(.95-.26*moisture,.12,puddle);'}
+    `:t.id===3?'float roughnessFactor=mix(.78,.18,rut*(1.-roughEdge));':'float roughnessFactor=mix(.88-.29*moisture,.15,puddle);'}
    `)
    .replace('#include <normal_fragment_maps>',`
     vec3 mapN=texture2D(normalMap,vNormalMapUv*vec2(5.2,5.2)).xyz*2.-1.;
@@ -216,7 +236,9 @@ export function terrain(t){
     ${t.id===5?`
     float post=round((vMapUv.y*16.-16.)/31.);
     vec2 field=vec2((vMapUv.x-.5)*16.-(mod(post,2.)*2.-1.)*7.25,vMapUv.y*16.-16.-post*31.);
-    outgoingLight+=vec3(1.,.56,.2)*.44*exp(-dot(field,field)*.041)*(.37+grit*.26);
+    outgoingLight+=vec3(1.,.61,.26)*.42*exp(-dot(field,field)*.064)*(.31+grit*.33);
+    float wetGlow=(.14+.72*moisture)*exp(-abs(field.x)*.86-abs(field.y-3.)*.13);
+    outgoingLight+=vec3(.96,.55,.28)*wetGlow*(.16+detail.r+grit*.28+1.9*puddle);
     `:''}
     if(moisture>.04){
      float reflected=0.;
@@ -243,4 +265,22 @@ export function stoneMaterial(){
    diffuseColor.rgb*=stone*(.56+texture2D(map,vMapUv*3.37).rgb*4.2);
  `)}
  return m
+}
+
+// Use the same quarried stone at the skyline in two world-space scales.
+// Triplanar projections keep the strata visible on steep snow slopes.
+export function ridgeTexture(shader){
+ shader.uniforms.stoneFace={value:rockTex}
+ shader.vertexShader='varying vec3 ridge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n ridge=position;')
+ shader.fragmentShader='varying vec3 ridge;uniform sampler2D stoneFace;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  #include <color_fragment>
+  vec3 rockNormal=abs(normalize(cross(dFdx(ridge),dFdy(ridge))));
+  vec3 weight=rockNormal*rockNormal;
+  vec3 q=ridge*.016;
+  float ravine=dot(weight,vec3(texture2D(stoneFace,q.zy).r,texture2D(stoneFace,q.xz).r,texture2D(stoneFace,q.xy).r));
+  float shadowGrain=texture2D(stoneFace,ridge.xz*.0025+ridge.y*.002).r;
+  float layer=sin(ridge.y*.28+ridge.x*.048+ridge.z*.06+ravine*4.);
+  diffuseColor.rgb*=clamp(.55+.82*ravine+.56*shadowGrain+.055*layer,.58,1.23);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.52,.61,.68),smoothstep(.43,.96,vColor.b)*smoothstep(.51,.89,1.-rockNormal.y));
+ `)
 }

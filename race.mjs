@@ -1,18 +1,22 @@
+import {damageState,settle,bodies} from './impacts.mjs'
 import {contact} from './contact.mjs'
 import {cars,clamp,wrap,forecast} from './sim.mjs'
 export const levels=['Fácil','Media','Difícil','Experto']
 export function grid(player,count=3){
  const order=cars.slice(0,4).map((_,id)=>id).filter(id=>id!==player)
+ const second=[6,4,5,3,0].filter(id=>id!==player)
  return Array.from({length:count},(_,i)=>{
-  const id=i<3?order[i]:i-3
-  return {id,i,name:['VEX','NITRO','KRYPT','RUSH','ONYX','BLITZ','FANG'][i],kick:0,dr:0,spin:0,
-   d:i<3?0:-7,r:[-4.65,1.55,4.65,-4.65,-1.55,1.55,4.65][i],v:0,yaw:0,time:0,done:false,braking:false}
+  const id=i<3?order[i]:second[i-3]
+  const setup=i<3?{}:{paint:[2,5,3,4][i-3],livery:i===4?3:i===3?1:2,rim:i===6?1:0}
+  return {...damageState(),id,i,setup,name:['VEX','NITRO','KRYPT','RUSH','ONYX','BLITZ','FANG'][i],kick:0,dr:0,spin:0,
+   d:2+Math.floor(i/2)*9.2+(i%2)*6.9,r:i%2?-2.08:2.08,v:0,yaw:0,time:0,done:false,braking:false}
  })
 }
 export const rank=(s,bots)=>1+bots.filter(b=>b.done?b.time<=s.time+s.penalty:b.d>s.d).length
 export function advance(t,s,bots,level,h){
  for(const b of bots){
   if(b.done)continue
+  settle(b,h)
   const car=cars[b.id],w=forecast(t,b.d),i=b.i
   const point=t.at(b.d),dir=point.a,curve=wrap(t.at(b.d+19).a-dir)/19
   const next=wrap(t.at(b.d+44).a-t.at(b.d+19).a)/25
@@ -47,6 +51,7 @@ export function advance(t,s,bots,level,h){
   b.spin*=Math.exp(-h*4)
   b.r=clamp(b.r+(dr+b.kick)*h,-t.w+1.06,t.w-1.06)
   b.yaw=Math.atan2(dr,Math.max(5,b.v))+b.spin
+  target*=1-b.damage*.117
   b.braking=target<b.v-1
   b.v+=clamp(target-b.v,-13*h,car.acc*[.73,.96,1.07,1.16][level]*style*h-9.81*Math.sin(point.pitch)*h)
   for(const o of bots)if(o!==b&&!o.done&&o.d>b.d&&o.d-b.d<8&&Math.abs(o.r-b.r)<2&&b.v>o.v)b.v=Math.max(o.v,b.v-10*h)
@@ -55,11 +60,12 @@ export function advance(t,s,bots,level,h){
   b.done=b.d>=(t.total??t.L)
  }
  for(let i=0;i<bots.length;i++){
-  if(!s.finished&&s.time>0&&s.d<(t.total??t.L))contact(s,bots[i],t)
+  if(!s.finished&&!s.recover&&s.time>0&&s.d<(t.total??t.L))contact(s,bots[i],t)
   for(let j=0;j<i;j++)contact(bots[j],bots[i],t)
  }
 }
 export function strikes(s,d,r){
  const dz=d-s.d,dx=r-s.r,c=Math.cos(s.yaw),a=Math.sin(s.yaw)
- return Math.abs(dx*c-dz*a)<1.065&&Math.abs(dz*c+dx*a)<2.36
+ const [l,w]=bodies[s.id??3]
+ return Math.abs(dx*c-dz*a)<w+.08&&Math.abs(dz*c+dx*a)<l+.08
 }

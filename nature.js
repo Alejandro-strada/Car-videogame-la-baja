@@ -2,7 +2,7 @@ import * as T from 'three'
 import {tex} from './car.js'
 import {rng,TAU} from './sim.mjs'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-const R=rng(473)
+let R=rng(473)
 export function cliff(detail){
  const o=new T.SphereGeometry(1,detail,detail*.67|0),a=o.attributes.position,uv=o.attributes.uv
  for(let i=0;i<a.count;i++){
@@ -32,6 +32,7 @@ export function cactus(mobile=false){
  return mergeGeometries(pieces)
 }
 export function cactusMat(){
+ R=rng(371)
  const map=tex(256,512,g=>{
   for(let i=0;i<16;i++){
    let v=i*16,b=g.createLinearGradient(v,0,v+16,0)
@@ -44,7 +45,7 @@ export function cactusMat(){
  map.center.set(.5,.5);map.rotation=Math.PI/2
  return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.004,roughness:.86})
 }
-function foliage(kind){
+function foliage(kind,snow){
  const pine=kind==='pine',grass=kind==='grass'
  return tex(512,512,g=>{
   g.lineCap='round'
@@ -57,7 +58,7 @@ function foliage(kind){
    }
   }else if(pine){
    function twig(x,y,dx,dy,size){
-    g.strokeStyle=size>1?'#564320':R()<.47?'#688050':'#354d34'
+    g.strokeStyle=snow&&size<=1?(R()<.71?'#e4f2fc':'#93b7cc'):size>1?'#564320':R()<.47?'#688050':'#354d34'
     g.lineWidth=size*1.35+.7;g.beginPath();g.moveTo(x,y);g.lineTo(x+dx,y+dy);g.stroke()
     if(size>0)for(let k=0;k<11;k++){
      let a=(k+R())/11
@@ -86,14 +87,15 @@ function foliage(kind){
   let b=g.createLinearGradient(0,0,0,512);b.addColorStop(0,'#10060000');b.addColorStop(.76,'#140e002d');b.addColorStop(1,'#1a0e00c9');g.fillStyle=b;g.fillRect(0,0,512,512)
  })
 }
-export function vegetation(kind){
+export function vegetation(kind,snow=false){
+ R=rng(473+kind.length*27)
  const pieces=[],count=kind==='pine'?5:3
  for(let i=0;i<count;i++){
    let g=new T.PlaneGeometry(1,1,3,5),p=g.attributes.position
    for(let j=0;j<p.count;j++)p.setZ(j,(R()-.5)*.148)
    g.rotateY(i*Math.PI/count);pieces.push(g)
  }
- const m=new T.MeshLambertMaterial({map:foliage(kind),alphaTest:.37,side:T.DoubleSide,alphaToCoverage:true})
- m.emissiveMap=m.map;m.emissive.set(0xffedcb);m.emissiveIntensity=.32
+ const m=new T.MeshLambertMaterial({map:foliage(kind,snow),alphaTest:.37,side:T.DoubleSide,alphaToCoverage:true})
+ m.emissiveMap=m.map;m.emissive.set(0xffedcb);m.emissiveIntensity=snow?.12:.22
  return {geo:mergeGeometries(pieces),mat:m}
 }

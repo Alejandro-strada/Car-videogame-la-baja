@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {initial,route} from './sim.mjs'
+import {initial,route,cars} from './sim.mjs'
 import {contact} from './contact.mjs'
 import {grid,advance} from './race.mjs'
 
@@ -10,6 +10,7 @@ const hit=(a,b)=>{contact(a,b,t);return [a,b]}
 const [rear,front]=hit(player(),bot())
 assert(rear.v<30&&front.v>15&&front.v>rear.v)
 assert(Math.abs((rear.v-30)*1660+(front.v-15)*1540)<1e-8)
+assert(rear.dentFront>0&&front.dentRear>0&&rear.dentRear===0)
 assert(rear.damage>0&&rear.pitchRate<0&&rear.rot===0&&rear.r===0)
 const [slow]=hit({...player(),v:17},bot())
 assert(slow.damage<rear.damage)
@@ -29,7 +30,7 @@ const [jump]=hit({...player(),air:2},bot())
 assert.equal(jump.v,30)
 const [lap]=hit({...player(),d:t.L-2},{...bot(),d:2.7})
 assert(lap.damage>0)
-for(let id=0;id<6;id++){
+for(let id=0;id<cars.length;id++){
  const pack=grid(id,7)
  assert.equal(new Set(pack.map(b=>b.name)).size,7)
  assert(pack.every(b=>/^[A-Z]{3,6}$/.test(b.name)))

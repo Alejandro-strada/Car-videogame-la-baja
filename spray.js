@@ -44,7 +44,7 @@ export function tireSpray(scene){
    remainder[slot]--
    for(const side of [-1,1]){
     const p=pool[index++%capacity]
-    p.life=1;p.wet=wet;p.angle=random()*6.28
+    p.tint=0;p.life=1;p.wet=wet;p.angle=random()*6.28
     p.strength=(.24+.29*force)*(slot===0?1:.73)
     p.pos.set(side*.88,.19,1.74+random()*.35).applyQuaternion(group.quaternion).add(group.position)
     p.ground=p.pos.y-.19
@@ -52,6 +52,16 @@ export function tireSpray(scene){
    }
   }
  }
+ function puff(point,force,soft,engine=false){
+  for(let i=0;i<(engine?1:3+force*7);i++){
+   const p=pool[index++%capacity]
+   p.life=1;p.wet=0;p.tint=engine?2:soft?0:1;p.angle=random()*6.28
+   p.strength=engine?.27:force*.53
+   p.pos.copy(point);p.ground=point.y-.3
+   p.vel.set((random()-.5)*4,random()*2+1.4,(random()-.5)*4)
+  }
+ }
+ const gray=new T.Color(0x696768),smoke=new T.Color(0x292727)
  function update(camera,dt){
   let n=0
   for(const p of pool){
@@ -59,11 +69,11 @@ export function tireSpray(scene){
    p.life=Math.max(0,p.life-dt*(1.1+p.wet*1.15))
    p.vel.y-=dt*p.wet*14
    p.pos.addScaledVector(p.vel,dt)
-   const age=1-p.life,size=.53+age*(5.6-3*p.wet)
+   const age=1-p.life,size=p.tint===2?.24+age*1.51:.53+age*(5.6-3*p.wet)
    pivot.position.copy(p.pos);pivot.quaternion.copy(camera.quaternion)
    pivot.rotateZ(p.angle+age*.6);pivot.scale.set(size,size*(1-.36*p.wet),1);pivot.updateMatrix()
    cloud.setMatrixAt(n,pivot.matrix)
-   cloud.setColorAt(n,color.copy(sand).lerp(mist,p.wet))
+   cloud.setColorAt(n,p.tint===2?smoke:p.tint===1?gray:color.copy(sand).lerp(mist,p.wet))
    height.setX(n,p.pos.y-p.ground)
    alpha.setX(n++,p.strength*p.life*clamp((camera.position.distanceTo(p.pos)-1.4)/3))
   }
@@ -75,5 +85,5 @@ export function tireSpray(scene){
   stage=id
   sand.set(id===3?0xebf5ff:id===2?0x986349:id===4?0x998068:0xe4b07d)
  }
- return {clear,emit,update,surface}
+ return {clear,emit,puff,update,surface}
 }

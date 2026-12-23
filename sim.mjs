@@ -1,3 +1,5 @@
+import {driveline,fluids,power,tyreGrip} from './powertrain.mjs'
+import {boundary,damageState,settle,strike} from './impacts.mjs'
 import {Vector3,CatmullRomCurve3} from 'three'
 export const cars=[
  {name:'Cimarrón GT',country:'Estados Unidos',year:1969,motor:'V8',color:0x778045,acc:9,max:55,turn:1,grip:.93,desc:'Potencia en rectas'},
@@ -6,7 +8,8 @@ export const cars=[
  {name:'Mustang Boss 429',country:'EE. UU.',year:1969,motor:'V8',color:0x6e7141,acc:9.4,max:56,turn:1.04,grip:.98,desc:'Potencia y derrape'}]
 cars.push(
  {name:'Cóndor RX',country:'México',year:1976,motor:'V8',color:0x158483,acc:10.6,max:57,turn:1.02,grip:1.04,desc:'Raid · 800 CR',cost:800},
- {name:'Fulmine 1600',country:'Italia',year:1974,motor:'V4',color:0xf2e6cb,acc:11,max:52,turn:1.18,grip:1.13,desc:'Grupo 4 · 1200 CR',cost:1200})
+ {name:'Fulmine 1600',country:'Italia',year:1974,motor:'V4',color:0xf2e6cb,acc:11,max:52,turn:1.18,grip:1.13,desc:'Grupo 4 · 1200 CR',cost:1200},
+ {name:'Lince TT',country:'México',year:1978,motor:'V8',color:0xf25116,acc:9.65,max:50,turn:.98,grip:1.08,truck:true,desc:'Pickup 4×4 · largo recorrido'})
 export const tracks=[
  {name:'Los Cardones',zone:'San Felipe',level:'Fácil',w:8.5,seed:124,sky:[0,2,0,1,0],points:[[0,0],[0,-220],[65,-364],[265,-495],[481,-450],[610,-275],[595,-120],[400,96],[391,271],[213,385],[40,294]]},
  {name:'Costa Brava',zone:'Ensenada',level:'Media',w:7.6,seed:586,sky:[1,0,2,0,1],points:[[0,0],[0,-190],[75,-310],[32,-461],[92,-595],[330,-664],[500,-572],[545,-340],[363,-275],[354,-80],[512,-18],[674,192],[527,358],[291,290],[114,390],[10,235]]},
@@ -41,10 +44,11 @@ export function forecast(t,d){
  let v=[0,0,0]; v[t.sky[i]]=1-m;v[t.sky[Math.min(4,i+1)]]+=m
  return {wet:v[1],dust:v[2],type:v.indexOf(Math.max(...v))}
 }
-const suspension=()=>({kick:0,impact:0,roll:0,rollRate:0,pitch:0,pitchRate:0,heave:0,heaveRate:0,airPitch:0,load:1})
-export const initial=()=>({...suspension(),dirt:0,damage:0,gear:1,shift:0,air:0,lift:0,hit:0,d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
-export function reset(s){
- Object.assign(s,{...suspension(),r:0,v:0,gear:1,shift:0,steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+3})
+const suspension=()=>({kick:0,roll:0,rollRate:0,pitch:0,pitchRate:0,heave:0,heaveRate:0,airPitch:0,load:1})
+export const initial=()=>({...suspension(),...damageState(),...driveline(),...fluids(),dirt:0,air:0,lift:0,recover:0,d:0,r:0,v:0,yaw:0,slip:0,steer:0,rot:0,slide:0,time:0,penalty:0,drift:0,off:false,peak:0})
+export function reset(s,service=false){
+ Object.assign(s,{...suspension(),shake:0,impact:0,hit:0,r:0,v:0,...driveline(),steer:0,rot:0,yaw:0,slip:0,slide:0,off:false,air:0,lift:0,penalty:s.penalty+(service?8:3)})
+ if(service)Object.assign(s,damageState(),{brakeHeat:0,tyreWear:0,dirt:0})
 }
 // Velocities are resolved along the local tangent and across the track.
 // The body rotates faster than the velocity vector when the rear tires slide.
@@ -53,7 +57,8 @@ export function step(s,t,c,input,h){
  const road=t.at(s.d),off=Math.abs(s.r)>t.w-.45
  const shoulder=clamp((Math.abs(s.r)/t.w-.66)/.34)
  const surface=(t.traction??1)*(1-.29*wet-.15*dust)*(1-.21*shoulder)
- const grip=surface*c.grip*(off?.69:1)
+ const shoulders=off?(c.truck?.875:.69):1
+ const grip=surface*c.grip*tyreGrip(s,t,c,wet)*shoulders*(1-s.damage*.052)
  const forwardSpeed=s.v*Math.cos(s.yaw-s.slip)
  // Normal force varies with vertical curvature. A crest unloads the tires.
  const slopeChange=(t.at(s.d+2).pitch-t.at(s.d-2).pitch)*.25
@@ -64,34 +69,25 @@ export function step(s,t,c,input,h){
  s.off=off;s.time+=h
  s.steer=mix(s.steer,turn,1-Math.exp(-h*(turn?7:11)))
  const speed=Math.abs(s.v),sliding=hand&&speed>5,against=s.slip*s.steer<-.01
- s.hit=Math.max(0,s.hit-h)
- s.shift=Math.max(0,s.shift-h)
- if(!s.shift){
-  const gear=s.gear
-  if(speed>[0,13,23,33,43,99][gear])s.gear++
-  if(speed<[0,0,10,19,29,39][gear])s.gear--
-  if(gear!==s.gear)s.shift=.19
- }
- // Throttle, brake and lateral force share one traction budget.
- const before=s.v,driveLimit=11.7*grip*s.load
- const torque=c.acc*(1-(speed/c.max)**1.65)*(s.shift>0?.21:1)*(1-s.damage*.12)
- const drive=gas*(s.v<0?12:torque)-brake*(s.v>0?10.5*(c.braking??1):5)
- const longitudinal=clamp(drive,-driveLimit*.83*(c.braking??1),driveLimit)
- const usage=longitudinal/Math.max(.01,driveLimit*(longitudinal<0?1.23:1.68))
- const cornering=Math.sqrt(Math.max(.21,1-usage*usage))
- const resistance=.37+speed*.012+speed*speed*.00024
- const drag=grounded?resistance+shoulder*.85+Number(off)*(.31*speed+2.5)+Number(hand)*6+Math.abs(s.slip)*speed*.21:0
+ settle(s,h)
+ s.recover=Math.max(0,s.recover-h)
+ // Throttle, braking and cornering compete for the same tyre contact patch.
+ const before=s.v
+ const {longitudinal,cornering}=power(s,c,input,speed,grip,wet,h)
+ const bias=((c.bias??60)-60)*.01
+ const resistance=.37+speed*.012+speed*speed*.00024*(1-.51*s.draft)
+ const drag=grounded?resistance+shoulder*.85+Number(off)*(c.truck?.145*speed+1.3:.31*speed+2.5)+Number(hand)*6+Math.abs(s.slip)*speed*.21:0
  const hill=grounded?9.81*Math.sin(road.pitch)*Math.cos(s.yaw-s.slip):0
- s.v=clamp(before+(longitudinal-hill)*h,-9,c.max)
+ s.v=clamp(before+(longitudinal-hill)*h,-9,c.max*1.12)
  if(!gas&&!brake&&speed<.05)s.v=0
  if(brake&&before>0&&s.v<0)s.v=0
  s.v=Math.sign(s.v)*Math.max(0,Math.abs(s.v)-drag*h)
  const maxYaw=Math.min((1.52-.012*speed)*c.turn,19.4*grip*Math.sqrt(s.load)*cornering/Math.max(speed,1))*clamp(speed/8)
  // A tap breaks rear traction. It returns gradually, faster under countersteer.
  s.slide=sliding?Math.min(1,s.slide+h*9):Math.max(0,s.slide-h*(against?4.8:2.5)*grip)
- let steer=s.steer*maxYaw*Math.sign(s.v)*(1+s.slide*(.68+.8*(1-grip)+(c.motor==='L6'?.13:c.motor==='V4'?-.19:0)))
+ let steer=s.steer*maxYaw*Math.sign(s.v)*(1-bias*brake*1.44+s.spin*.19)*(1+s.slide*(.68+.8*(1-grip)+(c.motor==='L6'?.13:c.motor==='V4'?-.19:0)))
  if(grounded)s.rot=mix(s.rot,steer,1-Math.exp(-h*(against?12:8)))
- let inertia=mix(7.25,1.45,s.slide)*grip+(against?4.6:0)
+ let inertia=mix(7.25,1.45,s.slide)*grip*(1-.42*s.spin+bias*brake*1.55)+(against?4.6:0)
  s.slip=clamp((s.slip+s.rot*h)*Math.exp(-inertia*h*Number(grounded)),-.91,.91)
  if(speed<4)s.slip*=Math.exp(-9*h)
  let travel=s.yaw-s.slip
@@ -111,22 +107,23 @@ export function step(s,t,c,input,h){
   s.lift-=9.81*h
   s.airPitch-=.22*h
   if(s.air<=0){
-   s.heaveRate+=clamp(s.lift-forwardSpeed*Math.tan(ground.pitch),-6,0)*.23
+   const fall=forwardSpeed*Math.tan(ground.pitch)-s.lift
+   s.heaveRate-=clamp(fall,0,6)*.23
+   const safe=c.truck?8.1:5.6
+   if(fall>safe)strike(s,'landing',(fall-safe)/7,0,.36)
    s.air=0;s.lift=0
   }
  }
  // Damped spring response to acceleration, cornering and landing impulses.
- const damping=c.damping??1
+ const damping=(c.damping??1)*(c.truck?1.19:1)
  const accel=clamp((s.v-before)/h,-15,12)
  const lat=clamp(s.rot*s.v,-18,18)
  s.pitchRate+=((accel*.0031-s.pitch)*118-17*s.pitchRate/damping)*h
- s.rollRate+=((lat*.0028-s.roll)*105-15*s.rollRate/damping)*h
+ s.rollRate+=((lat*(c.truck?.00391:.0028)-s.roll)*105-15*s.rollRate/damping)*h
  s.heaveRate+=(((1-s.load)*.028-s.heave)*155-15*s.heaveRate/damping)*h
  s.pitch+=s.pitchRate*h;s.roll+=s.rollRate*h;s.heave+=s.heaveRate*h
  s.d=next
- if(Math.abs(s.r)>t.w+2.1){
-  s.r=Math.sign(s.r)*(t.w+2.09);s.yaw=-Math.sign(s.r*s.v)*.12;s.kick=s.slip=s.rot=s.slide=0;s.v*=.46;s.damage=clamp(s.damage+.18);s.hit=.5
- }
+ boundary(s,t)
  if(speed>9&&Math.abs(s.slip)>.23&&!off)s.drift+=speed*h
  s.peak=Math.max(s.peak,speed)
 }
