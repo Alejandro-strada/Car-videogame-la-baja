@@ -18,7 +18,7 @@ export function horizon(id,layer,mobile=false){
  const snow=new T.Color(0xf7fbff),c=new T.Color()
  const count=id===3?24:13
  const peaks=Array.from({length:count},(_,k)=>({
-  a:TAU*(k+random()*.75)/count,span:.09+random()*.26,h:.43+random()*.57
+  a:TAU*(k+random()*.75)/count+layer*.47,span:.09+random()*.26,h:.43+random()*.57
  }))
  const {sin,cos,abs}=Math
  for(let i=0;i<=n;i++){
@@ -31,20 +31,22 @@ export function horizon(id,layer,mobile=false){
   let height
   if(id===1)height=-32+clamp((cos(a)+.34)*3)*(56+wave*68+layer*31+rough*3)
   if(id===2)height=58+layer*55+wave*108+peak*34+rough*6
-  if(id===3)height=55+layer*78+peak*(140+layer*36)+wave*53+rough*16
+  if(id===3)height=24+layer*70+peak*(102+layer*39)+wave*49+rough*19
   if(id===4)height=layer===2?54+Math.min(.88,cone**1.72)*392+rough*3:35+wave*63+layer*32+rough*3
   if(id===5)height=18+wave*74+layer*42+rough*1.7
   for(let j=0;j<=steps;j++){
    const f=j/steps,k=i*(steps+1)+j,v=p+.026*sin(9*p+f*4)
    const rib=sin(v*39)+.52*sin(v*73+f)+.19*cos(v*157)
    const relief=id===3?25:id===2?14:7
-   const radius=655+layer*147+f*165+relief*rib+24*cos(v*9)
+   const alpine=id===3||id===2
+   const radius=(alpine?812:655)+layer*147+f*(alpine?243:165)+relief*rib+24*cos(v*9)
    const y=-55+(height+55)*f+relief*.56*rib*sin(f*Math.PI)
    positions.push(291+cos(a)*radius,y,-83+sin(a)*radius)
    c.copy(low).lerp(mid,clamp(.25+.58*f+.22*rib)).lerp(high,layer*.145)
    if(id===3){
-    const line=78+layer*25+17*sin(v*35)+14*rib+rough*9
-    c.lerp(snow,clamp((y-line)/24))
+    const line=68+layer*52+13*sin(v*35)+20*rib+rough*21
+    const ledge=sin(v*111-12*f)+.49*cos(v*226+8*f)
+    c.lerp(snow,clamp((y-line)/53)*clamp(.63+ledge*.267+.3*(f-.6)))
    }
    if(id===4&&layer===2)c.copy(high).lerp(snow,clamp((y-218+rib*20+rough*14)/26))
    c.multiplyScalar(.83+.11*rib+.21*f+random()*.09)
@@ -59,8 +61,32 @@ export function horizon(id,layer,mobile=false){
  return geo
 }
 
-export function landmarks(id,put,shapes,finishes,clear=()=>true){
- const random=rng(662+id)
+export function landmarks(t,put,shapes,finishes,clear){
+ const id=t.id,random=rng(662+id),terrain=rng(522+id)
+ const verts=[],rgb=[],faces=[]
+ const distance=(x,z)=>Math.sqrt(t.list.reduce((best,q)=>Math.min(best,(q.x-x)**2+(q.z-z)**2),Infinity))
+ function outcrop(x,z,y,r){
+  const base=id===1?-11:-31,segments=44,steps=10
+  const color=new T.Color([0xb96936,0x9d9b71,0x775340,0xe5f3ff,0x557758][id])
+  const upper=r*.72,maxRadius=distance(x,z)-t.w-3.5
+  const extent=Math.min(maxRadius,(y-base)*1.96+15)
+  for(let j=0;j<=segments;j++){
+   const a=TAU*j/segments
+   const flank=extent*(.86+.085*Math.sin(a*3)+.055*Math.cos(a*7))
+   for(let k=0;k<=steps;k++){
+    const f=Math.max(k-1,0)/(steps-1),i=verts.length/3
+    const ridge=.53*Math.sin(7*a+f)+.33*Math.cos(13*a-f*3)+.14*Math.sin(22*a+f*4)
+    const u=k===0?0:upper+(flank-upper)*f**1.35
+    const bump=(3+5*ridge)*Math.sin(Math.PI*f)
+    const elevation=y+(base-y)*f**1.11+bump
+    verts.push(x+Math.sin(a)*u,k===0?y+.15:elevation,z+Math.cos(a)*u)
+    const c=color.clone().multiplyScalar(.88-.41*f+.24*ridge+.09*terrain())
+    if(id===3)c.lerp(new T.Color(0x708cab),clamp(.41*ridge+.65*f-.14))
+    rgb.push(c.r,c.g,c.b)
+    if(k&&j)faces.push(i-steps-2,i-steps-1,i,i-steps-2,i,i-1)
+   }
+  }
+ }
  shapes.mesa=new T.CylinderGeometry(.72,1,1,9)
  shapes.dome=new T.SphereGeometry(1,16,12,0,TAU,0,Math.PI*.55)
  shapes.sail=new T.ConeGeometry(1,1,3)
@@ -113,22 +139,21 @@ export function landmarks(id,put,shapes,finishes,clear=()=>true){
   for(let j=0;j<16;j++){
    const a=-.8+j*.11,r=540+random()*65,vx=291+r*Math.cos(a),vz=-83+r*Math.sin(a)
    if(!clear(vx,vz,28))continue
-   put('block',0xf6ead7,vx,18+random()*14,vz,12,8,10,a)
-   put('cap',0xb84a32,vx,24+random()*14,vz,8.5,4,8.5)
+   const y=4+random()*9
+   outcrop(vx,vz,y,16)
+   put('block',0xf6ead7,vx,y+3.94,vz,12,8,10,a)
+   put('cap',0xb84a32,vx,y+10,vz,8.5,4,8.5)
   }
  }
  if(id===2){
   // Mountain astronomical observatory domes and distant pine forest belt.
-  for(const [ox,oy,oz,s] of [[560,115,-490,1],[620,124,-430,.75],[490,108,-530,.65]]){
+  for(const [ox,height,oz,s] of [[560,115,-490,1],[620,124,-430,.75],[490,108,-530,.65]]){
    if(!clear(ox,oz,32))continue
+   const oy=Math.min(height,14+distance(ox,oz)*.57)
+   outcrop(ox,oz,oy-7.4*s,20)
    put('mesa',0xdfe4ea,ox,oy,oz,14*s,16*s,14*s)
    put('dome',0xffffff,ox,oy+8*s,oz,12*s,12*s,12*s)
    put('light',0xffe39c,ox-10*s,oy-4*s,oz+10*s,2.2,2.2,2.2)
-  }
-  for(let i=0;i<72;i++){
-   const a=TAU*random(),r=470+random()*140,h=12+random()*11
-   const px=291+r*Math.cos(a),pz=-83+r*Math.sin(a)
-   if(clear(px,pz,26))put('pine',0x728a6b,px,8+h*.45,pz,h*.6,h,h*.6,random()*TAU)
   }
  }
  if(id===3){
@@ -139,43 +164,35 @@ export function landmarks(id,put,shapes,finishes,clear=()=>true){
   for(let j=0;j<18;j++){
    const a=TAU*j/18+random()*.18,r=490+random()*110,x=291+r*Math.cos(a),z=-83+r*Math.sin(a),y=18+random()*28
    if(!clear(x,z,30))continue
+   outcrop(x,z,y-4.24,16)
    put('block',0x7a573f,x,y,z,14,9,11,a)
    put('spire',0xf2f7ff,x,y+7.5,z,11,7,11,a+.785)
    put('window',0xffd384,x-6.5*Math.cos(a),y+1,z-6.5*Math.sin(a),1.5,3,4,a)
-  }
-  for(let k=0;k<5;k++){
-   const r=390+k*58,a=.85,x=291+r*Math.cos(a),z=-83+r*Math.sin(a),y=12+k*24
-   if(!clear(x,z,26))continue
-   put('block',0x424a54,x,y+12,z,2.4,34,2.4,a)
-   put('block',0x424a54,x,y+28,z,11,1.2,1.6,a)
-  }
-  for(let i=0;i<64;i++){
-   const a=TAU*random(),r=450+random()*135,h=11+random()*10
-   const px=291+r*Math.cos(a),pz=-83+r*Math.sin(a)
-   if(clear(px,pz,26))put('pine',0xeef6ff,px,4+h*.4,pz,h*.6,h,h*.6,random()*TAU)
   }
  }
  if(id===4){
   // Multi-tiered pagodas, vermilion Torii gates and distant sakura groves.
   shapes.spire=new T.ConeGeometry(1,1,4)
+  shapes.temple=shapes.block
   for(const [px,py,pz] of [[580,28,-420],[180,24,340]]){
+   if(!clear(px,pz,30))continue
+   outcrop(px,pz,py-3.34,17)
    for(let t=0;t<4;t++){
     const w=14-t*2.4,y=py+t*9
-    put('block',0x322422,px,y,pz,w*.68,7,w*.68)
-    put('spire',t%2?0x8a2c22:0x29252b,px,y+5,pz,w,4.5,w,.785)
+    put('temple',0x88291c,px,y,pz,w*.71,7,w*.71)
+    put('temple',0xeead5c,px,y+.8,pz,w*.72,1.4,w*.72)
+    put('temple',0x692015,px,y+3,pz,w*1.43,.84,w*1.43)
+    put('spire',0x172538,px,y+5,pz,w*1.09,4.5,w*1.09,.785)
+    for(const m of [-1,1])for(const n of [-1,1])put('temple',0x542317,px+m*w*.356,y,pz+n*w*.356,.64,6,.64)
    }
-   put('block',0xd4a448,px,py+38,pz,.8,8,.8)
+   put('temple',0xd4a448,px,py+38,pz,.8,8,.8)
   }
   for(const [tx,ty,tz,ang] of [[420,12,-290,.6],[-40,14,180,1.2]]){
    if(!clear(tx,tz,32))continue
+   outcrop(tx,tz,ty,17)
    for(const s of [-1,1])put('block',0xd62d1b,tx+s*6.5*Math.cos(ang),ty+9,tz+s*6.5*Math.sin(ang),1.8,18,1.8,ang)
    put('block',0xd62d1b,tx,ty+16,tz,19,2.2,2.2,ang)
    put('block',0x1f1d21,tx,ty+18,tz,21,1.4,2.6,ang)
-  }
-  for(let i=0;i<56;i++){
-   const a=TAU*random(),r=430+random()*140,s=8+random()*7
-   const bx=291+r*Math.cos(a),bz=-83+r*Math.sin(a)
-   if(clear(bx,bz,26))put('blossom',i%2?0xffb5cf:0xffdde9,bx,4+s*.5,bz,s,s*.8,s,random()*TAU)
   }
  }
  if(id===5){
@@ -185,7 +202,7 @@ export function landmarks(id,put,shapes,finishes,clear=()=>true){
   shapes.window=shapes.block
   finishes.window=new T.MeshBasicMaterial()
   for(const [x,z,h] of [[-33,-227,56],[415,-551,67],[579,289,61]]){
-   put('town',0xdcb58b,x,h/2-6,z,13,h+12,13)
+   put('town',0xdcb58b,x,h/2-13,z,13,h+26,13)
    for(const y of [h-13,h-2,h+7])put('town',0xd0a06d,x,y,z,15,.95,15)
    put('town',0xb78a66,x,h+3,z,12,8,12)
    for(const s of [-1,1])for(let k=-1;k<=1;k++){
@@ -211,4 +228,10 @@ export function landmarks(id,put,shapes,finishes,clear=()=>true){
    }
   }
  }
+ if(!verts.length)return null
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ geo.setIndex(faces);geo.computeVertexNormals()
+ return geo
 }

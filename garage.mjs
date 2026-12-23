@@ -1,3 +1,4 @@
+import {tuneForRally} from './tuning.mjs'
 import {cars} from './sim.mjs'
 const key='baja-taller-1'
 export const catalog={
@@ -5,6 +6,7 @@ export const catalog={
 }
 export const finishes={
  paint:['Pintura',['Original','Rojo','Azul','Marfil','Negro','Esmeralda']],
+ livery:['Franjas',['De serie','Marfil y oro','Carbón y rojo','Azul y cielo']],
  rim:['Rines',['Original','Oro','Grafito','Plata']],
  decal:['Dorsal',['Original','Dorado','Oculto']],
  wing:['Alerón',['De serie','Competición']]
@@ -14,10 +16,10 @@ if(typeof window!=="undefined")try{Object.assign(profile,JSON.parse(localStorage
 export function save(){if(typeof window==="undefined")return false;try{localStorage.setItem(key,JSON.stringify(profile));return true}catch{return false}}
 export const level=()=>1+Math.floor(profile.xp/500)
 export const setup=id=>profile.garage[id]??(profile.garage[id]={})
-export const owned=id=>id<4||profile.owned.includes(id)
+export const owned=id=>!cars[id].cost||profile.owned.includes(id)
 export function tune(id){
  const c=cars[id],g=setup(id)
- return {...c,acc:c.acc*(g.engine?1.1:1),max:c.max*(g.engine?1.05:1),grip:c.grip*(g.tires?1.09:1),braking:g.brakes?1.19:1,damping:g.suspension?.65:1}
+ return tuneForRally({...c,acc:c.acc*(g.engine?1.1:1),max:c.max*(g.engine?1.05:1),grip:c.grip*(g.tires?1.09:1),braking:g.brakes?1.19:1,damping:g.suspension?.65:1},g)
 }
 export function reward(place,laps,level,drift){
  const xp=Math.floor((90+level*20+Math.min(120,drift*.4)+(place===1?80:0))*laps)

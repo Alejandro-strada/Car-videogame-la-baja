@@ -10,8 +10,10 @@ export function reflections(renderer,scene,mobile=false){
  function coat(material,glass){
   if(material.userData.reflective)return
   material.userData.reflective=true
+  const panels=material.onBeforeCompile
   material.customProgramCacheKey=()=>glass?'rally-glass':'rally-coat'
   material.onBeforeCompile=shader=>{
+   panels(shader)
    shader.uniforms.localScene={value:cube.texture}
    shader.uniforms.reflectivityScale=strength
    shader.fragmentShader='uniform samplerCube localScene; uniform float reflectivityScale;\n'+shader.fragmentShader

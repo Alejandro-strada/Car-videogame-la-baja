@@ -1,70 +1,89 @@
-# Baja Salvaje
+# Baja Salvaje 3.0
 
-[**Jugar en el navegador**](https://alejandro-strada.github.io/Car-videogame-la-baja/)
+Abre [index.html](index.html) en Chrome o Safari con WebGL 2 y la aceleración gráfica activada. El archivo contiene el juego completo y se puede abrir sin conexión. Para comenzar, elige el coche y el circuito y pulsa **Carrera rápida** o **Enter**.
 
-![Carrera en Los Cardones con el Mustang Boss 429](capturas/Carrera-Mustang.jpg)
+![Menú de Baja Salvaje con el coche seleccionado](capturas/Menu.jpg)
 
-[Descarga el juego](https://raw.githubusercontent.com/Alejandro-strada/Car-videogame-la-baja/main/index.html) y guarda el archivo como `index.html`. También puedes descargar el repositorio completo desde **Code → Download ZIP** y descomprimirlo.
+El [sitio público](https://alejandro-strada.github.io/Car-videogame-la-baja/) y la [descarga de la rama principal](https://raw.githubusercontent.com/Alejandro-strada/Car-videogame-la-baja/main/index.html) corresponden a la última versión publicada. Para probar los cambios de esta carpeta, abre su copia de `index.html`.
 
-Abre `index.html` en Chrome o Safari con WebGL 2. Todo el juego está incluido en ese archivo. Puedes elegir 1, 3 o 5 vueltas. Se guarda el mejor tiempo de cada combinación de coche y pista en el navegador cuando el almacenamiento local está disponible. Si cambias de navegador, perfil o ubicación del archivo, los récords pueden quedar separados.
+## Elige tu carrera
 
-## Modos de juego
+Arrastra el coche para verlo desde cualquier ángulo. Haz clic en su nombre para comparar modelos o en el circuito para ver los trazados y distancias. **Configurar carrera** permite elegir 1, 3 o 5 vueltas, tres o siete rivales y uno de cuatro niveles de dificultad.
 
-En Carrera normal compites contra tres o siete rivales. Elige Fácil, Media, Difícil o Experto. Los bots varían la velocidad y la aceleración según las curvas y el clima. Intentan adelantar y bloquear. El contacto con el jugador afecta el control, la velocidad y el daño. En Contrarreloj corres a solas. Los dos modos comparten tu récord por coche y circuito.
+- En **Carrera rápida**, el semáforo da la salida. Mira el indicador de revoluciones e intenta llegar a la zona verde justo al arrancar. Los rivales buscan espacio para adelantar y pueden cerrarte el paso.
+- En **Contrarreloj** corres en solitario. Al terminar, queda guardada tu mejor trayectoria para esa combinación de circuito, vueltas y coche. La silueta turquesa reproduce esa pasada sin chocar contigo. Una diferencia negativa indica que vas por delante. Puedes ocultar el fantasma en Configurar carrera.
+- El **Campeonato** empieza en Los Cardones. Suma puntos en seis etapas con la misma configuración. La pestaña General muestra la clasificación acumulada. Repetir una etapa sustituye sus puntos. Regresar al menú termina el campeonato.
 
-El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidense. Los demás modelos y los seis trazados son ficticios. Los postes blancos con punta roja se rompen al golpearlos y reaparecen al reiniciar la carrera.
+El récord local reúne los tiempos de carrera y contrarreloj. El fantasma usa solo contrarrelojes. Los récords, la experiencia, las compras, los ajustes de cada vehículo y la trayectoria se guardan en ese navegador si el almacenamiento está disponible. Al mover el archivo, cambiar de navegador o borrar sus datos, puedes perder acceso a estos registros.
 
-El mapa muestra el relieve del circuito y la posición de los pilotos. En carrera puedes ver el nombre de cada rival sobre su coche. Al terminar, la cámara presenta el coche ganador junto a tus resultados.
+![Salida de una carrera en Los Cardones](capturas/Carrera-Mustang.jpg)
 
-## Versión 2.10 · Choques entre coches
+## Controles
 
-La orientación y el tamaño de las carrocerías determinan dónde se tocan. Los alcances transfieren velocidad y los golpes descentrados hacen girar los coches. El daño y el sonido dependen de la velocidad de aproximación. Las masas del juego son estimaciones para equilibrar los impactos.
+| Acción | Teclado | Mando estándar |
+| --- | --- | --- |
+| Acelerar | W o ↑ | RT / R2 |
+| Frenar y reversa | S o ↓ | LT / L2 |
+| Girar | A y D o ← y → | Stick izquierdo |
+| Freno de mano | Espacio | A / × |
+| Impulso al acelerar | Shift | RB / R1 |
+| Bajar y subir marcha en manual | Q y E | Cruceta ↓ y ↑ |
+| Cambiar cámara | C | Y / △ |
+| Mirar atrás | Mantén B | LB / L1 |
+| Regresar a pista, +3 s | R | X / □ |
+| Reparar y cambiar llantas, +8 s | F | Select |
+| Pausa | Esc o P | Start |
+| Alternar mapa | N o clic en el mapa | — |
+| Sonido | M | — |
 
-VEX, NITRO, KRYPT, RUSH, ONYX, BLITZ y FANG conservan sus gamertags durante el campeonato.
+En el menú, ↑ y ↓ cambian el circuito. ← y → cambian el vehículo. T abre los circuitos, G el garaje, U la puesta a punto y H los controles.
 
-## Versión 2.9 · Gráficos móviles
+**Teléfono.** Gira con las flechas o el volante virtual. Desliza el dedo entre los pedales para cambiar de acción. Impulso también acelera. Si elegiste transmisión manual, usa − y +. Toca el mapa para alternar entre la pista completa y el terreno cercano. En pausa puedes pedir asistencia. El menú de controles permite activar la aceleración automática.
 
-En **HD → Automática**, el juego mide la frecuencia de cuadros durante la carrera y adapta la resolución, la distancia de dibujo y los reflejos. Reduce la carga si el ritmo cae y espera una recuperación estable antes de subir la calidad. El tamaño de los controles se mantiene al cambiar la resolución. Se conservan las preferencias manuales guardadas.
+## Cómo ganar tiempo
 
-En teléfono se simplifican los detalles pequeños de los rivales, los cactus y el relieve distante. El minimapa se actualiza por separado. La calidad automática es la opción inicial en pantallas táctiles.
+- **Curvas.** Frena antes de girar y vuelve a acelerar al salir. Para derrapar, toca el freno de mano al entrar, suéltalo y corrige con el volante. La lluvia, la arena y la nieve modifican el agarre.
+- **Impulso.** La carga completa dura unos 4,6 segundos de empuje. Recuperas energía al frenar en movimiento o al seguir de cerca a un rival en su rebufo.
+- **Impactos.** Un roce conserva buena parte de la velocidad. Un golpe fuerte puede hundir el frente, la parte trasera o un lateral. Los daños reducen el rendimiento. Los postes blancos con punta roja se rompen y se restablecen al reiniciar.
+- **Asistencia.** El regreso rápido recoloca el coche y conserva el daño. La asistencia también repara los paneles, enfría los frenos y monta llantas nuevas. Ambas opciones suman tiempo al cronómetro y los rivales avanzan durante la penalización. Conservas la carga de impulso restante.
+- **Indicadores.** El tablero muestra velocidad, marcha, impulso, desgaste de llantas, temperatura relativa de frenos y daño. Las diferencias con los rivales se muestran en metros. La vista de piloto tiene agujas para velocidad y revoluciones.
 
-## Versión 2.8 · Teléfonos
+## Garaje y puesta a punto
 
-Abre la misma web en un navegador con WebGL 2. Juega en vertical u horizontal. Desliza el panel de configuración para ver más opciones. El botón de inicio queda fijo.
+El Mustang Boss 429 de 1969 es una interpretación 3D del clásico estadounidense. Los otros seis vehículos y los circuitos son ficticios. Las características físicas son estimaciones de juego. La conducción es arcade y se limita a la pista y los márgenes.
 
-Usa la izquierda para girar y la derecha para acelerar, frenar o derrapar. Puedes deslizar el dedo entre botones del mismo grupo. En Controles puedes elegir el volante y activar la aceleración automática, que deja de acelerar al frenar o derrapar. Puedes cambiar la calidad en HD.
+Empieza con **Cimarrón GT**, **Stella RS**, **Kitsune Z**, **Mustang Boss 429** o **Lince TT**. La pickup tiene más recorrido de suspensión y pierde menos velocidad fuera de pista. Completa carreras para desbloquear el **Cóndor RX** (800 CR) y el **Fulmine 1600** (1200 CR). Los créditos también compran mejoras de motor, frenos, suspensión y neumáticos. Elige pintura, franjas, rines, dorsal y alerón en el garaje.
 
-## Versión 2.7
+Los ajustes de **Puesta a punto** son gratuitos y se guardan por coche.
 
-Cada clásico tiene su propio perfil de techo, ventanillas, salpicaderas y pliegues laterales. El Mustang Boss 429 incorpora una parrilla redondeada, cofre con toma de aire integrada, entradas laterales y una cajuela con borde elevado. El Cóndor RX y el Fulmine 1600 llevan arcos de rueda ensanchados con fijaciones visibles.
+| Ajuste | Qué cambia |
+| --- | --- |
+| Llantas | Las mixtas equilibran los terrenos. Grava mejora la salida en tierra, nieve favorece los Alpes y asfalto va bien en la ciudad seca. |
+| Caja | La automática decide los cambios. En manual, sube antes de llegar al límite de revoluciones. Se bloquean las reducciones que excederían el límite. |
+| Control de tracción | El modo asistido reduce el patinaje al acelerar. En libre puedes soltar la parte trasera con el acelerador. |
+| Relación final | Acortarla mejora la aceleración a cambio de velocidad máxima. |
+| Diferencial | Más bloqueo mejora la salida en recta y exige más giro al entrar en curva. |
+| Reparto de frenado | Más freno delantero estabiliza el coche. Menos facilita girar al frenar. |
+| Suspensión | La dureza cambia cómo se asienta la carrocería después de un salto o una frenada. |
 
-## Versión 2.6
+## Circuitos
 
-El relieve y la velocidad determinan los saltos. La suspensión responde al aterrizar, frenar y girar. La lluvia y la nieve alargan la frenada. Frena antes de entrar a una curva para reservar agarre para la dirección.
+| Circuito | Referencias visuales | Superficie |
+| --- | --- | --- |
+| Los Cardones | Arcos de roca, molinos y cactus | Terracería |
+| Costa Brava | Faro, oleaje, palmeras y muelle | Grava costera |
+| Sierra Roja | Puentes de madera y observatorios | Tierra roja |
+| Alpes Blancos | Teleférico, pinos y cabañas | Nieve |
+| Monte Sakura | Cerezos, pagodas y faroles | Tierra |
+| Ruta Nocturna | Túnel, fachadas iluminadas y reflejos | Asfalto |
 
-En calidad Alta o Ultra la pintura y los cristales reflejan el entorno en movimiento. Baja y Media conservan los reflejos locales en el garaje y el podio. Los efectos de polvo, barro y nieve cambian según la superficie.
+![Pickup Lince TT en el desierto](capturas/Los-Cardones.jpg)
 
-## Campeonato y garaje
-
-El campeonato recorre Los Cardones, Costa Brava, Sierra Roja, Alpes Blancos, Monte Sakura y Ruta Nocturna. Arranca en Los Cardones. Suma puntos por posición durante seis etapas en una sesión. Volver a selección deja el campeonato. La clasificación de cada etapa simula el trayecto restante de los rivales tras tu llegada.
-
-El garaje conserva localmente créditos, experiencia, compras y opciones de cada coche. Hay cuatro clásicos iniciales y dos variantes desbloqueables. Puedes cambiar los acabados, instalar un alerón y mejorar motor, suspensión, frenos y neumáticos. El botón HD ajusta sombras, resolución y distancia de dibujo.
-
-## Manejo
-
-- Usa W o ↑ para acelerar y S o ↓ para frenar y dar reversa.
-- Gira con A y D o con ← y →. Prueba toques cortos en las curvas abiertas.
-- Para derrapar, gira y toca Espacio. Suelta el freno de mano y corrige en dirección contraria.
-- C alterna entre vista trasera, cofre, cámara alta y piloto. Mantén B para mirar atrás. R te devuelve al centro y suma 3 segundos.
-- Esc pausa la carrera. M activa o apaga el sonido.
-- En la selección, ↑ y ↓ cambian el circuito. ← y → cambian el coche. Enter inicia la carrera.
-
-- En Controles puedes alternar entre flechas táctiles, volante virtual y teclado. Se recomienda orientación horizontal.
-- Con mando estándar usa el stick izquierdo, RT/R2 y LT/L2. A o cruz derrapa, Y o triángulo cambia la vista y Start pausa.
+![Costa Brava y el Pacífico](capturas/Costa-Brava.jpg)
 
 ## Proyecto editable
 
-Para modificar el juego, instala Node.js y ejecuta estos comandos desde la raíz del repositorio.
+Instala Node.js y ejecuta estos comandos desde la raíz del repositorio. La instalación de las dependencias requiere conexión.
 
 ```sh
 npm ci
@@ -72,25 +91,23 @@ npm test
 npm run build
 ```
 
-La compilación regenera `index.html`. Edita los archivos fuente para conservar tus cambios. El juego no necesita conexión para correr. La primera instalación de las dependencias de desarrollo sí requiere acceso a npm.
+La compilación regenera `index.html`. Edita las fuentes para conservar tus cambios. Si la imagen se entrecorta, elige calidad Automática o Baja en el botón de pantalla del menú. En dispositivos táctiles se activa Automática de inicio.
 
-- plantilla.html define el menú y los indicadores.
-- sim.mjs define curvas, clima por distancia, agarre, dirección y derrape.
-- car.js contiene las carrocerías, llantas y accesorios.
-- world.js crea el paisaje, las señales y la terracería.
-- navigation.js dibuja el mapa 3D y los nombres de los pilotos.
-- dynamics-test.mjs comprueba frenadas, curvas, pendientes, saltos y aterrizajes.
-- reflections.js actualiza los reflejos de la carrocería.
-- render.js gestiona las cámaras, la iluminación y la lluvia en Three.js.
-- spray.js dibuja el polvo y las salpicaduras de los cuatro coches.
-- game.js contiene los controles, audio, cronómetro y récords.
-- test.mjs simula 36 vueltas y prueba el contravolante.
-- race.mjs controla las posiciones y los rivales. rivals.js anima los coches y los postes. race-test.mjs prueba la carrera y los impactos.
-- inputs.mjs gestiona controles táctiles y mandos. garage.mjs gestiona el progreso.
-- balance.mjs compara conducción a fondo y con frenadas. progress-test.mjs comprueba vueltas, progresión e inputs.
-- build.mjs integra las fuentes, la portada y los módulos en un solo HTML.
+| Archivos | Función |
+| --- | --- |
+| `plantilla.html`, `ui.css`, `race.css`, `lobby.js` | Menús, garaje y controles en pantalla |
+| `game.js`, `inputs.mjs`, `telemetry.js`, `results.js` | Flujo de partida, audio, teclado, mando, táctil y resultados |
+| `sim.mjs`, `powertrain.mjs`, `tuning.mjs`, `garage.mjs` | Movimiento, transmisión, impulso, desgaste y mejoras |
+| `course.mjs`, `contact.mjs`, `impacts.mjs`, `crash.js` | Barreras, impactos entre coches, daño y fragmentos |
+| `car.js`, `truck.js`, `bodywork.js`, `cockpit.js`, `exhaust.js` | Vehículos, deformación, cabina y escape |
+| `race.mjs`, `rivals.js`, `ghost.mjs`, `ghostView.js` | Rivales, posiciones, postes y fantasma personal |
+| `world.js`, `festival.js`, `horizons.js`, `coast.js`, `nature.js` | Escenarios y referencias de cada pista |
+| `render.js`, `materials.js`, `showroom.js`, `navigation.js`, `reflections.js`, `spray.js`, `adaptive.mjs` | Iluminación, cámaras, mapas, materiales, partículas y calidad |
+| `build.mjs` | Empaquetado del juego, texturas, fuentes y licencias |
 
-La simulación es arcade y limita el recorrido a la pista y sus márgenes. La portada se generó con la herramienta integrada de generación de imágenes de OpenAI. El texto usado está en portada.txt. Los avisos de licencia de Three.js y las tipografías se incluyen en el HTML compilado.
+La batería de pruebas simula 42 vueltas individuales y 96 carreras de rivales. También comprueba parrillas, varios números de vueltas, frenadas, saltos, choques, contravolante, mandos simulados, control táctil, calidad adaptativa, economía, cambios manuales, impulso, asistencia y fantasma. `node balance.mjs` compara estrategias de frenada.
+
+Consulta las [referencias de diseño y los créditos de los casos de Astra](REFERENCIAS.md). La portada de carga se generó con la herramienta integrada de imágenes de OpenAI. El texto está en `portada.txt`. El HTML compilado incluye los avisos de licencia de Three.js y de las tipografías.
 
 ## Gráficos y créditos
 
@@ -103,9 +120,3 @@ Recursos de Poly Haven bajo licencia [CC0](https://polyhaven.com/license). Las f
 - [Quarry Wall 02](https://polyhaven.com/a/quarry_wall_02) para los paredones de roca.
 - [Red Dirt Mud 01](https://polyhaven.com/a/red_dirt_mud_01) para la terracería.
 - [Coast Land Rocks 01](https://polyhaven.com/a/coast_land_rocks_01) para el terreno de la sierra.
-
-## Circuitos
-
-![Terracería en Los Cardones](capturas/Los-Cardones.jpg)
-
-![Derrape en Costa Brava](capturas/Costa-Brava.jpg)

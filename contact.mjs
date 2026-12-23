@@ -1,11 +1,6 @@
 import {clamp} from './sim.mjs'
 
-// Half length and width in metres, then estimated rally mass in kg.
-// The shell excludes the mirrors and the decorative tips of the bumpers.
-const bodies=[
- [2.37,.963,1540],[2.015,.866,1040],[2.185,.906,1150],
- [2.415,.963,1660],[2.285,.991,1480],[2.07,.89,1070]
-]
+import {bodies,strike} from './impacts.mjs'
 function box(car){
  const [length,width,mass]=bodies[car.id??3]
  const x=Math.sin(car.yaw),z=Math.cos(car.yaw)
@@ -38,7 +33,7 @@ export function contact(a,b,t){
  let dz=b.d-a.d
  if(Math.abs(dz)>5.4)dz-=Math.round(dz/t.L)*t.L
  const dx=b.r-a.r
- if(Math.abs(dz)>5.4||Math.abs(dx)>5.4||a.done||b.done||a.finished||a.air>1.32)return
+ if(Math.abs(dz)>5.4||Math.abs(dx)>5.4||a.done||b.done||a.finished||a.air>1.32||b.air>1.32)return
  const A=box(a),B=box(b)
  let depth=Infinity,nx=0,nz=0
  for(const shape of [A,B]){
@@ -69,10 +64,9 @@ export function contact(a,b,t){
  const arm=(dx*z-dz*x)*.5
  impulse(a,A,-x*share,-z*share,arm*share)
  impulse(b,B,x*(1-share),z*(1-share),arm*(1-share))
- if(a.i===undefined&&closing>1.2&&!a.hit){
-  const severity=clamp((closing-1.2)*share/12)
-  a.damage=clamp(a.damage+.32*severity**1.35)
-  a.hit=.28
-  a.impact=severity
+ if(closing>1.2){
+  const severity=(closing-1.2)/12
+  strike(a,'car',severity*share,nx*A.z-nz*A.x,nx*A.x+nz*A.z)
+  strike(b,'car',severity*(1-share),nz*B.x-nx*B.z,-nx*B.x-nz*B.z)
  }
 }

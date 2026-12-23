@@ -2,12 +2,12 @@ export function gamepad(pad){
  const axis=pad?.axes[0]||0
  const value=n=>pad?.buttons[n]?.value||0
  const steer=Math.abs(axis)<.13?0:Math.sign(axis)*(Math.abs(axis)-.13)/.87
- return {turn:steer||value(15)-value(14),gas:value(7),brake:value(6),hand:value(0)>.4,back:value(4)>.4}
+ return {turn:steer||value(15)-value(14),gas:value(7),brake:value(6),hand:value(0)>.4,back:value(4)>.4,boost:value(5)>.4}
 }
 export function controls(action){
  const touch=document.getElementById('touch')
  const pressed=new Map()
- let prev=[],wheel=0
+ let prev=[],wheel=0,activePad
  const buttons=[...touch.querySelectorAll('button')]
  function highlight(){
   const held=new Set(pressed.values())
@@ -24,7 +24,7 @@ export function controls(action){
   button.onpointerdown=e=>{
    e.preventDefault();button.setPointerCapture(e.pointerId);pressed.set(e.pointerId,key);highlight()
    if(key==='wheel')steer(e)
-   if(key==='camera'||key==='reset')action(key)
+   if(['camera','reset','lower','higher'].includes(key))action(key)
   }
   button.onpointermove=e=>{
    if(!pressed.has(e.pointerId))return
@@ -42,15 +42,24 @@ export function controls(action){
  }
  function poll(){
   let p;try{p=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==='standard')}catch{p=null}
+  activePad=p
   const input=gamepad(p)
-  for(const [n,k] of [[9,'pause'],[3,'camera'],[2,'reset'],[0,'ok'],[1,'cancel'],[12,'up'],[13,'down'],[14,'left'],[15,'right']]){
+  for(const [n,k] of [[9,'pause'],[8,'service'],[3,'camera'],[2,'reset'],[0,'ok'],[1,'cancel'],[12,'up'],[13,'down'],[14,'left'],[15,'right']]){
    const active=!!p?.buttons[n]?.pressed
    if(active&&!prev[n])action(k)
    prev[n]=active
   }
   const down=k=>[...pressed.values()].includes(k)
   return {turn:wheel||Number(down('right'))-Number(down('left'))||input.turn,
-   gas:down('gas')?1:input.gas,brake:down('brake')?1:input.brake,hand:down('hand')||input.hand,back:down('back')||input.back}
+   boost:down('boost')||input.boost,gas:down('gas')||down('boost')?1:input.gas,brake:down('brake')?1:input.brake,hand:down('hand')||input.hand,back:down('back')||input.back}
  }
- return {poll,clear}
+ function impact(strength){
+  if(!activePad?.vibrationActuator?.playEffect||strength<.115)return
+  try{
+   activePad.vibrationActuator.playEffect('dual-rumble',{
+    duration:Math.round(90+strength*183),strongMagnitude:strength,weakMagnitude:strength*.61
+   })?.catch(()=>{})
+  }catch{}
+ }
+ return {poll,clear,impact}
 }

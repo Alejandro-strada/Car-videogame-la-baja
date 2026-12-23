@@ -1,9 +1,12 @@
+import {festival} from './festival.js'
+import {startRange,gridFace} from './course.mjs'
+import {pacific} from './coast.js'
 import {horizon,landmarks} from './horizons.js'
 import * as T from 'three'
 import {tex} from './car.js'
 import {TAU,rng,clamp,mix,wrap} from './sim.mjs'
 
-import {terrain,stoneMaterial} from './materials.js'
+import {terrain,stoneMaterial,ridgeTexture} from './materials.js'
 import {cliff,cactus,cactusMat,vegetation} from './nature.js'
 export function environment(t,mobile=false){
  const group=new T.Group(),R=rng(t.seed),coast=t.id===1,pine=t.id>=2
@@ -34,20 +37,9 @@ export function environment(t,mobile=false){
  surface([-t.w,0,t.w],road,true)
  for(let s of [-1,1])surface([t.w-.18,t.w+2.4,t.w+5,t.w+8,t.w+12,24,29,34,42,49].map(k=>k*s),earth,false)
  // Coarse land under the verge, with water along the west coast.
- let water
- if(coast){
-  const waves=tex(512,512,(g,w,h)=>{
-   g.fillStyle='#328ea5';g.fillRect(0,0,w,h)
-   for(let i=0;i<3400;i++){
-    g.fillStyle=R()<.55?'#e0fbff62':'#2751594d'
-    g.fillRect(w*R(),h*R(),3+R()*26,.5+R()*1.8)
-   }
-  })
-  waves.wrapS=waves.wrapT=T.RepeatWrapping;waves.repeat.set(118,156)
-  water=new T.MeshStandardMaterial({map:waves,bumpMap:waves,bumpScale:.065,roughness:.33})
- }
+ const water=coast?pacific(t,relief,time,wet):null
  let base=add(new T.PlaneGeometry(4000,4000),coast?water:earth,0,coast?-9.6:-24);base.rotation.x=-Math.PI/2;base.userData.kind=coast?'water':'bank'
- let batches={};const posts=[]
+ let batches={};const posts=[],moving=[]
  // Graded banks, dunes and a coastal drop between the roadside and the horizon.
  const cells=new Map()
  for(let point of t.list){
@@ -57,7 +49,8 @@ export function environment(t,mobile=false){
  for(let side of [-1,1]){
   let pos=[],uv=[],idx=[]
   const steps=12
-  for(let i=0;i<=t.n;i+=2){
+  for(let k=0;k<=Math.ceil(t.n/2);k++){
+   const i=Math.min(t.n,k*2)
    let d=i*t.ds
    for(let j=0;j<=steps;j++){
     let u=(46+j*8)*side,p=t.at(d,u),m=j/steps
@@ -78,10 +71,10 @@ export function environment(t,mobile=false){
  }
  const shapes={post:new T.BoxGeometry(),block:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(1,0),boulder:cliff(11),cliff:cliff(mobile?16:27),trunk:new T.CylinderGeometry(.58,1,1,9),cactus:cactus(mobile)}
  shapes.blossom=new T.DodecahedronGeometry(1,1)
- shapes.building=shapes.block;shapes.light=shapes.block
+ shapes.building=shapes.block;shapes.light=shapes.block;shapes.frond=shapes.block
  const finishes={snow:new T.MeshStandardMaterial({color:0xd8e7f9,roughness:.82}),light:new T.MeshBasicMaterial({color:0xffe3ab}),boulder:stoneMaterial(),cliff:stoneMaterial(),cactus:cactusMat()}
  for(let k of ['pine','grass','bush','blossom']){
-  const item=vegetation(k);shapes[k]=item.geo;finishes[k]=item.mat
+  const item=vegetation(k,t.id===3);shapes[k]=item.geo;finishes[k]=item.mat
  }
  for(const k of ['grass','bush','pine']){
   const mat=finishes[k].clone();finishes[k]=mat
@@ -92,6 +85,14 @@ export function environment(t,mobile=false){
  }
  function put(key,color,x,y,z,w,h,d,a=0,b=0){
    let list=batches[key]??(batches[key]=[]);list.push([new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,-a,b,'YXZ')),new T.Vector3(w,h,d)),new T.Color(color).multiplyScalar(.72+R()*.35)])
+ }
+ const up=new T.Vector3(0,1,0)
+ function beam(type,color,a,b,width,height){
+  const start=new T.Vector3(a.x,a.y,a.z),end=new T.Vector3(b.x,b.y,b.z)
+  const rotation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(start,end,up))
+  const scale=new T.Vector3(width,height,start.distanceTo(end)+.019)
+  const matrix=new T.Matrix4().compose(start.lerp(end,.5),rotation,scale)
+  ;(batches[type]??=[]).push([matrix,new T.Color(color)])
  }
  if(t.id===5){
   const stucco=tex(512,512,g=>{
@@ -203,9 +204,11 @@ export function environment(t,mobile=false){
     shader.uniforms.fogLevel=horizonFog
     shader.vertexShader='uniform float fogLevel;\n'+shader.vertexShader.replace('#include <fog_vertex>',`
      #ifdef USE_FOG
-      vFogDepth=-mvPosition.z*min(.82,.00093/max(.001,fogLevel))/(1.+position.y*.001);
+      float falloff=mix(1.,min(.89,.00124/max(.001,fogLevel)),smoothstep(28.,183.,position.y));
+      vFogDepth=-mvPosition.z*falloff;
      #endif
     `)
+    ridgeTexture(shader)
    }
    add(horizon(t.id,row,mobile),mat).userData.kind='ridge'
    continue
@@ -242,12 +245,18 @@ export function environment(t,mobile=false){
   const ridge=stoneMaterial();ridge.vertexColors=true;add(geo,ridge).userData.kind='ridge'
  }
  const clear=(x,z,m=t.w+28)=>!t.list.some(q=>(q.x-x)**2+(q.z-z)**2<m*m)
- landmarks(t.id,put,shapes,finishes,clear)
+ const hills=landmarks(t,put,shapes,finishes,clear)
+ if(hills){
+  const m=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+  m.onBeforeCompile=ridgeTexture
+  add(hills,m).userData.kind='ridge'
+ }
  const ochre=coast?0x7fabb9:0xffbc88
  for(let s of [-1,1])for(let d=1;d<t.L;d+=1.07+R()*1.69){
   const l=t.w+3.4+R()**2*17,p=t.at(d,l*s),{x,z}=p,y=p.y+relief(d,l*s)-.16
   if(coast&&s<0)continue
   let r=R(),h=2.9+R()*4.2
+  if(t.id===5||d<31&&l<t.w+9.5)continue
   if(t.id===4&&r<.53){
     if(!clear(x,z,t.w+2.8))continue
     put('trunk',0x472724,x,y+h*.27,z,.27,h*.72,.27)
@@ -264,7 +273,7 @@ export function environment(t,mobile=false){
     if(clear(x,z,t.w+2.4+v))put('boulder',ochre,x,y,z,v,v*(R()+.51),v*.92,R()*6,R()*.3)
   }else{
    let size=.79+R()*1.82
-   if(clear(x,z,t.w+2.2+size))put('bush',t.id===3?0xcddefb:pine?0x9ca576:0xffdc9b,x,y+.33*size,z,size*1.3,size*.83,size*1.3,R()*6)
+   if(t.id!==3&&clear(x,z,t.w+2.2+size))put('bush',t.id===3?0xcddefb:pine?0x9ca576:0xffdc9b,x,y+.33*size,z,size*1.3,size*.83,size*1.3,R()*6)
   }
   if(t.id===0&&l>t.w+12&&R()<.127&&d>60&&d<t.L-55&&(!coast||s>0)){
     let P=t.at(d,39*s),H=7+R()*(pine?47:27)
@@ -275,17 +284,17 @@ export function environment(t,mobile=false){
     }
   }
  }
- for(let i=0;i<t.L*1.43;i++){
+ if(t.id!==5&&t.id!==3)for(let i=0;i<t.L*1.43;i++){
    let d=R()*t.L,u=(R()<.5?1:-1)*(t.w+.22+R()**2*(coast?2:5.1)),p=t.at(d,u),k=.18+R()**2*.73
    put('grass',pine?0xb7ba86:0xffda99,p.x,p.y+relief(d,u)+.36*k,p.z,k*1.94,k,k*1.94,R()*6)
  }
- for(let i=0;i<t.L*2.77;i++){
+ if(t.id!==5)for(let i=0;i<t.L*2.77;i++){
    let d=R()*t.L,u=(R()<.5?1:-1)*(t.w+.3+R()*(coast?1.9:4)),p=t.at(d,u),k=.023+R()**3*.167
-   put('stone',R()<.5?0x9c6040:0xdeb27c,p.x,p.y+relief(d,u),p.z,k,k*.63,k,R())
+   put('stone',t.id===3?0xb6cfe8:R()<.5?0x9c6040:0xdeb27c,p.x,p.y+relief(d,u),p.z,k,k*.63,k,R())
  }
  // Loose gravel collects along the shoulders and in broken patches.
  const grit=rng(t.seed+89)
- for(let i=0;i<t.L*.72;i++){
+ if(t.id!==5&&t.id!==3)for(let i=0;i<t.L*.72;i++){
   const d=grit()*t.L,sgn=grit()<.5?-1:1,edge=t.w*(.56+.44*grit())
   for(let j=0;j<6;j++){
    const u=sgn*(edge+grit()*.88),p=t.at(d+grit()*2.8,u)
@@ -322,7 +331,7 @@ export function environment(t,mobile=false){
  }
  cloth.computeVertexNormals()
  for(let m=0;m<4;m++)for(let side of [-1,1])for(let k=0;k<3;k++){
-  const d=t.L*m/4+(m?0:24)+k*10
+  const d=t.L*m/4+(m?4:37)+k*10
   const p=t.at(d,side*(t.w+1.55)),angle=p.a-side*.34
   const f=add(cloth,pennants[k%2],p.x,p.y+2.94,p.z,angle);f.castShadow=true
   put('block',0x242323,p.x-.49*Math.cos(angle),p.y+2.54,p.z-.49*Math.sin(angle),.061,5.08,.061,angle)
@@ -341,21 +350,35 @@ export function environment(t,mobile=false){
   }
  }
  for(let s of [-1,1]){
-  for(let j=-5;j<=5;j++){
-   let p=t.at(j*3,(t.w+.36)*s)
+  for(let j=(startRange[0]+1.5)/3;j<startRange[1]/3;j++){
+   let p=t.at(j*3,(t.w+gridFace+.295)*s)
    put('block',j%2?0xf26a18:0xfff2d6,p.x,p.y+.47,p.z,.59,.94,2.98,p.a)
   }
   let p=t.at(0,(t.w+.18)*s)
-  put('block',0x242323,p.x,p.y+3,p.z,.55,6,.54,p.a)
+  put('block',0x242323,p.x,p.y+4.25,p.z,.55,8.5,.54,p.a)
  }
  let p=t.at(0);gate.side=T.FrontSide
- for(let angle of [p.a,p.a+Math.PI])add(new T.PlaneGeometry(t.w*2+1,2.03),gate,p.x,p.y+5.45,p.z,angle)
+ for(let angle of [p.a,p.a+Math.PI])add(new T.PlaneGeometry(t.w*2+1,2.03),gate,p.x,p.y+7.76,p.z,angle)
  for(let j=0;j<32;j++)for(let i=0;i<2;i++){
    let p=t.at(i*.43,(j-15.5)*t.w/16)
    put('block',(i+j)%2?0x191919:0xfff4dd,p.x,p.y+.007,p.z,t.w/16,.022,.43,p.a)
  }
+ festival({t,put,beam,shapes,moving,finishes,relief,clear,add,mobile})
+ for(const item of moving){item.move(0);group.add(item.object)}
  for(let [type,list] of Object.entries(batches)){
    let mat=finishes[type]||new T.MeshLambertMaterial()
+   if(type==='temple'||type==='beacon'||type==='cap'){
+    // Keep the landmarks in front of the mountain haze under precipitation.
+    mat=mat.clone()
+    mat.onBeforeCompile=shader=>{
+     shader.uniforms.fogLevel=horizonFog
+     shader.vertexShader='uniform float fogLevel;\n'+shader.vertexShader.replace('#include <fog_vertex>',`
+      #ifdef USE_FOG
+       vFogDepth=-mvPosition.z*min(1.,.00155/max(.001,fogLevel));
+      #endif
+     `)
+    }
+   }
    let chunks=new Map()
    for(let entry of list){
     const e=entry[0].elements
@@ -367,11 +390,11 @@ export function environment(t,mobile=false){
    for(let chunk of chunks.values()){
     const mesh=new T.InstancedMesh(shapes[type],mat,chunk.length)
     chunk.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);if(type==='post')posts[i>>1].parts.push([mesh,i,matrix])})
-    mesh.castShadow=!['grass','stone','window','town','spire'].includes(type)&&!(mobile&&type==='cliff');mesh.receiveShadow=true
+    mesh.castShadow=!['grass','stone','window','town','spire','bulb','people','light'].includes(type)&&!(mobile&&type==='cliff');mesh.receiveShadow=true
     mesh.computeBoundingSphere();mesh.userData.kind=type
-    mesh.userData.range=({snow:180,pane:320,rail:265,building:320,light:330,blossom:185,grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
+    mesh.userData.range=({scenery:245,people:110,bulb:210,frond:220,snow:180,pane:320,rail:265,building:320,light:330,blossom:185,grass:85,stone:95,bush:159,boulder:287,pine:352,cactus:302,trunk:345})[type]||0
     group.add(mesh)
    }
  }
- return {horizonFog,rivalLights,time,water,group,road,dry,mud,wet,lamps,glow,posts,edge:t.w}
+ return {moving,horizonFog,rivalLights,time,water,group,road,dry,mud,wet,lamps,glow,posts,edge:t.w,L:t.L}
 }

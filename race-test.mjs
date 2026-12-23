@@ -31,4 +31,12 @@ r.draw(null,[],s,.05);assert(scene.children[0].position.y>y)
 for(let i=0;i<180;i++)r.draw(null,[],s,1/60)
 assert.equal(scene.children.length,0);r.clear(world);assert(!post.broken)
 mesh.getMatrixAt(1,tmp);assert.equal(tmp.elements[0],1)
+const multi=route(1)
+const later={...initial(),r:8.2,d:multi.L+18,v:21,id:6}
+world.L=multi.L
+r.hit(world,later)
+assert(post.broken&&later.damage>0&&later.v<21&&later.crashKind==='post')
+r.clear(world)
+later.air=1.8;r.hit(world,later)
+assert(!post.broken&&scene.children.length===0)
 console.log('96 races, impact, animation, cleanup and post restoration OK')
